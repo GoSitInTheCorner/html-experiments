@@ -1,0 +1,3847 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Market Screen</title>
+    <style>
+      :root {
+        --bg: #0b0d10;
+        --p1: #12151a;
+        --p2: #181c22;
+        --line: #262b33;
+        --tx: #d8dde4;
+        --mut: #8a93a0;
+        --up: #26a69a;
+        --dn: #ef5350;
+        --acc: #4da3ff;
+        --warn: #f0b429;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--tx);
+        font:
+          13px/1.35 -apple-system,
+          Segoe UI,
+          Roboto,
+          Arial,
+          sans-serif;
+      }
+      body {
+        padding: 0 0 24px;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--p1);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
+        padding: 8px 12px;
+      }
+      header form {
+        display: flex;
+        gap: 6px;
+      }
+      input,
+      button {
+        font: inherit;
+        color: var(--tx);
+        background: var(--p2);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px 9px;
+      }
+      input {
+        width: 110px;
+        text-transform: uppercase;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--acc);
+      }
+      button.on {
+        background: #1d3a5c;
+        border-color: var(--acc);
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+      }
+      .hdrq {
+        margin-left: auto;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .hdrq b {
+        font-size: 18px;
+      }
+      .up {
+        color: var(--up);
+      }
+      .dn {
+        color: var(--dn);
+      }
+      .mut {
+        color: var(--mut);
+      }
+      .note {
+        color: var(--mut);
+        font-size: 11px;
+      }
+      .err {
+        color: var(--warn);
+        padding: 6px 0;
+      }
+      main {
+        padding: 10px 12px;
+      }
+      .quote {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 10px;
+      }
+      .panel {
+        background: var(--p1);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px;
+        min-width: 0;
+      }
+      .panel h3 {
+        margin: 0 0 6px;
+        font-size: 12px;
+        color: var(--mut);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 6px;
+        align-items: center;
+      }
+      .bar button {
+        padding: 3px 8px;
+      }
+      .bar .sp {
+        flex: 1;
+      }
+      #chart {
+        height: 640px;
+        width: 100%;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 14px;
+      }
+      .stats div.r {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--line);
+        padding: 3px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .stats .r span:first-child {
+        color: var(--mut);
+      }
+      .stats .r span:last-child {
+        text-align: right;
+      }
+      .stats .full {
+        grid-column: 1/-1;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .l2 {
+        color: var(--mut);
+        border: 1px dashed var(--line);
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+      }
+      .sum {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .card {
+        background: var(--p2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px;
+      }
+      .card .k {
+        color: var(--mut);
+        font-size: 11px;
+      }
+      .card .v {
+        font-size: 17px;
+        font-variant-numeric: tabular-nums;
+      }
+      .charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 10px;
+        margin: 10px 0;
+      }
+      .charts svg {
+        width: 100%;
+        height: 210px;
+        background: var(--p2);
+        border-radius: 6px;
+      }
+      .tw {
+        overflow: auto;
+        max-height: 520px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 3px 6px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--p2);
+        color: var(--mut);
+        font-weight: 600;
+        z-index: 2;
+      }
+      td.k,
+      th.k {
+        text-align: center;
+        position: sticky;
+        left: 0;
+        background: var(--p2);
+        font-weight: 700;
+        z-index: 1;
+      }
+      tr.atm td {
+        background: #1b2a3b;
+      }
+      tr.atm td.k {
+        background: #1f3550;
+      }
+      tr:hover td {
+        background: #1a2028;
+      }
+      td.flag {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      td.c {
+        border-right: 1px solid var(--line);
+      }
+      .star {
+        cursor: pointer;
+        color: var(--mut);
+        padding: 0 4px;
+        user-select: none;
+      }
+      .star.on {
+        color: var(--warn);
+      }
+      .exps {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin: 6px 0;
+      }
+      .exps select {
+        font: inherit;
+        color: var(--tx);
+        background: var(--p2);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px;
+      }
+      th[colspan] {
+        text-align: center;
+      }
+      .hide {
+        display: none;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--acc);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        border-radius: 0;
+        padding: 6px 14px;
+        font-weight: 600;
+      }
+      .seg button.on {
+        background: var(--acc);
+        color: #0b0d10;
+      }
+      .tw.grid {
+        max-height: 560px;
+      }
+      #grid td {
+        cursor: pointer;
+      }
+      select.rollf {
+        font: inherit;
+        text-transform: none;
+        color: var(--tx);
+        background: var(--p1);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 2px 4px;
+        margin-left: 6px;
+      }
+      #grid td.na {
+        color: #3a414c;
+        cursor: default;
+      }
+      @media (max-width: 900px) {
+        .quote {
+          grid-template-columns: 1fr;
+        }
+        #chart {
+          height: 440px;
+        }
+        .stats {
+          grid-template-columns: 1fr;
+        }
+        .hdrq {
+          margin-left: 0;
+          width: 100%;
+          text-align: left;
+        }
+      }
+      .ohead {
+        padding: 8px;
+      }
+      .ohq {
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 4px;
+      }
+      .ohq b {
+        font-size: 20px;
+      }
+      #ochart {
+        height: 170px;
+        width: 100%;
+      }
+      .fl {
+        color: var(--mut);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .fl input {
+        width: 64px;
+        text-transform: none;
+      }
+      .vchart svg {
+        width: 100%;
+        height: 240px;
+        background: var(--p2);
+        border-radius: 6px;
+        margin: 6px 0;
+        display: block;
+      }
+      tr.flash td {
+        outline: 1px solid var(--warn);
+        background: #3a3320 !important;
+      }
+      .posform {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-end;
+        margin: 6px 0;
+      }
+      .posform label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        color: var(--mut);
+        font-size: 11px;
+      }
+      .posform input,
+      .posform select {
+        width: 120px;
+        text-transform: none;
+        font: inherit;
+        color: var(--tx);
+        background: var(--p2);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px;
+      }
+      .pos {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px;
+        margin: 8px 0;
+        background: var(--p2);
+        min-width: 0;
+      }
+      .pos h4 {
+        margin: 10px 0 4px;
+        font-size: 12px;
+        color: var(--mut);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .rk {
+        margin: 0;
+        padding-left: 22px;
+      }
+      .rk li {
+        padding: 3px 0;
+      }
+      .rk li.sell b {
+        color: var(--warn);
+      }
+      .rk li.hold b {
+        color: var(--acc);
+      }
+      .rk li.roll b {
+        color: #b388ff;
+      }
+      .three {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .three .card {
+        background: var(--p1);
+      }
+      .pay {
+        width: 100%;
+        height: 230px;
+        background: var(--p1);
+        border-radius: 6px;
+        display: block;
+      }
+      .lgd {
+        font-size: 11px;
+        color: var(--mut);
+        margin: 2px 0 6px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        align-items: center;
+      }
+      .lgd .sw {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .lgd .ln {
+        display: inline-block;
+        width: 14px;
+        border-top: 2px dashed;
+        margin-right: 4px;
+        vertical-align: 3px;
+      }
+      .lgd .gb {
+        display: inline-block;
+        width: 110px;
+        height: 10px;
+        border-radius: 2px;
+        vertical-align: -1px;
+        margin: 0 4px;
+      }
+      details.how {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 4px 10px;
+        margin: 6px 0 10px;
+        font-size: 12px;
+      }
+      details.how summary {
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--acc);
+      }
+      details.how h5 {
+        margin: 10px 0 2px;
+        font-size: 12px;
+      }
+      details.how p,
+      details.how ul {
+        margin: 2px 0;
+      }
+      details.how ul {
+        padding-left: 18px;
+      }
+      details.how li {
+        margin: 3px 0;
+      }
+      .plLive {
+        color: var(--acc);
+        white-space: nowrap;
+      }
+      button.today {
+        font-size: 11px;
+        padding: 2px 6px;
+        margin-left: 4px;
+      }
+      .lg {
+        font-size: 11px;
+        margin-top: 3px;
+      }
+      html {
+        overflow-x: hidden;
+        width: 100%;
+      }
+      body {
+        min-width: 0;
+        width: 100%;
+      }
+      @media (max-width: 900px) {
+        #ochart {
+          height: 140px;
+        }
+        .vchart svg {
+          height: 220px;
+        }
+        .posform input,
+        .posform select {
+          width: 100%;
+        }
+        .posform label {
+          flex: 1 1 140px;
+        }
+      }
+
+      header {
+        z-index: 6;
+      }
+      .hdrq {
+        cursor: pointer;
+        user-select: none;
+        flex: 1 1 auto;
+      }
+      .hdrq b {
+        font-size: 16px;
+      }
+      .chev {
+        display: inline-block;
+        width: 0;
+        height: 0;
+        margin-right: 6px;
+        vertical-align: middle;
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 6px solid var(--mut);
+      }
+      .shut > .sh .chev,
+      body.pxc .hdrq .chev {
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+        border-left: 6px solid var(--mut);
+        border-right: 0;
+      }
+      .pxo {
+        position: sticky;
+        top: var(--hh, 44px);
+        z-index: 4;
+        background: var(--p1);
+      }
+      body.pxc .pxo,
+      body.pxc .pxq {
+        display: none;
+      }
+      body.pxc .quote {
+        grid-template-columns: 1fr;
+      }
+      .sh {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        cursor: pointer;
+        user-select: none;
+        min-height: 22px;
+        flex-wrap: wrap;
+      }
+      .sh h3,
+      .sh h4 {
+        margin: 0 !important;
+        flex: 0 1 auto;
+        min-width: 0;
+      }
+      .sh .ss {
+        color: var(--tx);
+        font-size: 12px;
+        display: none;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .shut > .sh .ss {
+        display: block;
+      }
+      .shut > .sb {
+        display: none;
+      }
+      .sb {
+        margin-top: 6px;
+      }
+      .panel {
+        scroll-margin-top: calc(var(--hh, 44px) + 200px);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <form id="symform">
+        <input
+          id="sym"
+          value="GME"
+          autocomplete="off"
+          aria-label="Ticker"
+        /><button>Go</button>
+      </form>
+      <div class="tabs">
+        <button id="tabO" class="on">Options</button
+        ><button id="tabQ">Quote</button>
+      </div>
+      <div class="hdrq" id="hdrq" title="Show or hide the price chart">
+        <span class="chev" id="pxchev"></span><span id="hdrt">loading</span>
+      </div>
+    </header>
+    <main>
+      <section id="vQ" class="hide">
+        <div class="quote">
+          <div class="panel pxq">
+            <div class="bar" id="ivbar"></div>
+            <div class="bar" id="rgbar"></div>
+            <div id="chart"></div>
+            <div class="note" id="chartnote"></div>
+          </div>
+          <div class="side">
+            <div class="panel">
+              <h3>Quote <span class="note" id="qnote"></span></h3>
+              <div class="stats" id="stats"></div>
+              <div class="err" id="qerr"></div>
+            </div>
+            <div class="panel">
+              <h3>FINRA daily short volume</h3>
+              <div id="finra" class="note">loading</div>
+            </div>
+            <div class="l2">Level 2 needs a broker API (Schwab/Tradier)</div>
+          </div>
+        </div>
+      </section>
+      <section id="vO">
+        <div class="panel ohead pxo">
+          <div id="ochart"></div>
+          <div class="note" id="ochartnote"></div>
+        </div>
+        <div class="panel" style="margin-top: 10px">
+          <h3>Prices across dates: strike x expiration</h3>
+          <div class="lgd" id="gLeg"></div>
+          <div class="exps">
+            <div class="seg" id="gSide">
+              <button data-v="C">Calls</button><button data-v="P">Puts</button>
+            </div>
+            <select id="gMetric">
+              <option value="0">Mark</option>
+              <option value="1">Volume</option>
+              <option value="2">Open interest</option>
+              <option value="3">IV</option>
+              <option value="4">Delta</option>
+              <option value="pct">Mark as % of spot</option>
+            </select>
+            <button type="button" class="today" id="gToday" title="Scroll back to the nearest expiration">Today</button>
+          </div>
+          <div class="tw grid"><table id="grid"></table></div>
+          <div class="note">
+            Every listed expiration, 30 strikes nearest the money. Brighter =
+            higher (colour scale clipped to the 5th-95th percentile). A dash
+            means no value (IV 0 from CBOE is shown as a dash). Highlighted row
+            = at the money. Tap a cell to open that expiration in the chain
+            below and fill the My positions form.
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 10px">
+          <h3>Options chain <span class="note" id="onote"></span></h3>
+          <div class="lgd" id="cLeg"></div>
+          <div class="exps">
+            <div class="seg" id="cSide">
+              <button data-v="C">Calls</button><button data-v="P">Puts</button
+              ><button data-v="B">Both</button>
+            </div>
+            <select id="expsel"></select>
+            <button type="button" class="today" data-today="exp:expsel" title="Nearest expiration on or after today">Today</button>
+            <label class="fl"
+              >Strikes near the money +/-
+              <input id="fN" type="number" min="1" max="200" value="15" />
+            </label>
+            <label class="fl"
+              >Min volume
+              <input id="fV" type="number" min="0" value="0" />
+            </label>
+          </div>
+          <div class="err" id="oerr"></div>
+          <div class="sum" id="osum"></div>
+          <div class="lgd" id="vLeg"></div>
+          <div class="vchart"><svg id="chVol"></svg></div>
+          <div class="tw"><table id="chain"></table></div>
+          <div class="note">
+            Highlighted row = at the money. Orange volume = volume above open
+            interest (new positions today; a flag, not proof of direction). Mark
+            = (bid+ask)/2. Star = add to watchlist. Tap a bar in the graphic to
+            jump to that strike.
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 10px" id="advisor">
+          <h3>
+            My positions <span class="note">options delayed ~15 min</span>
+          </h3>
+          <div class="lgd" id="aLeg"></div>
+          <form id="posform" class="posform">
+            <label>Symbol<input id="pSym" value="GME" /></label>
+            <label
+              >Type<select id="pCp">
+                <option value="C">Call</option>
+                <option value="P">Put</option>
+              </select></label
+            >
+            <label
+              >Strike<input
+                id="pK"
+                type="number"
+                step="0.5"
+                min="0"
+                placeholder="30"
+            /></label>
+            <label
+              >Expiration<input
+                id="pExp"
+                type="date"
+                style="text-transform: none"
+            /><button type="button" class="today" data-today="expin:pExp" title="Nearest expiration on or after today">Today</button></label>
+            <label
+              >Contracts<input id="pN" type="number" min="1" step="1" value="1"
+            /></label>
+            <label
+              >Cost / share<input
+                id="pCost"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="1.50"
+            /></label>
+            <details class="adv" style="flex-basis: 100%">
+              <summary class="note" style="cursor: pointer">Advanced (optional): price target and by date. Leave empty and the app finds the best moves from the position alone.</summary>
+              <div class="posform">
+            <label
+              >My price target (optional)<input
+                id="pT"
+                type="number"
+                step="0.5"
+                min="0"
+                placeholder="35"
+            /></label>
+            <label
+              >By date (optional)<input
+                id="pBy"
+                type="date"
+                style="text-transform: none"
+            /><button type="button" class="today" data-today="date:pBy">Today</button></label>
+              </div>
+            </details>
+            <button class="on" type="submit">Add position</button>
+          </form>
+          <div class="note">
+            Cost / share is the premium you paid per share: 1.50 = $150 per
+            contract. Leave target empty to rank by what each choice costs over
+            the next week instead.
+          </div>
+          <div class="err" id="perr"></div>
+          <div id="advout"></div>
+          <details id="rtBox" class="how" open>
+            <summary>Timing: overnight / weekend / day of week: <span id="rtSum">compare rolling now with selling before the close and buying after the open</span></summary>
+            <div class="note">Plan A rolls now, both legs together. Plan B: sell by about 2:45 PM CT, then buy after the open settles, about 8:45 to 9:00 AM CT. Spreads are widest in the first minutes. Options trade only 8:30 AM to 3:00 PM CT. Use limit orders for both legs; avoid market orders at the open.</div>
+            <form id="rtForm" class="posform">
+              <label>Position<select id="rtPos"></select></label>
+              <label>Roll to<select id="rtTo"></select></label>
+              <label>Open spread multiplier (assumption, edit it)<input id="rtMult" type="number" step="0.1" min="1" max="5" value="1.5" /></label>
+              <button class="on" type="submit">Compare</button>
+            </form>
+            <div class="note">The multiplier scales the new contract's spread at the open. The first 15 minutes are the widest, so 1.5x is a guess. Extended hours (stock only): Fidelity premarket runs 6:00 to 8:28 AM CT and after-hours 3:00 to 7:00 PM CT, limit orders only. Unfilled extended-hours orders cancel at the end of the session. Options do not fill there.</div>
+            <div class="err" id="rtErr"></div>
+            <div id="rtOut"></div>
+          </details>
+          <details id="tkBox" class="how">
+            <summary>Order ticket: <span id="tkSum">press a Ticket button to fill one in</span></summary>
+            <div id="tkBody"><div class="note">Press Ticket next to a Sell, Hold or Roll choice, a planner step, or a roll-timing plan.</div></div>
+          </details>
+          <div class="pos" id="planner">
+            <h4 style="margin-top: 0">Peak-and-dip planner (owned calls)</h4>
+            <details id="plHow" class="how" open>
+              <summary>How this works</summary>
+              <h5>What it answers</h5>
+              <p>You own a call. You think the stock is at a peak, will dip, then rebound. Which move makes the most money by the rebound date?</p>
+              <h5>The inputs</h5>
+              <ul>
+                <li><b>Position:</b> the call you own.</li>
+                <li><b>Peak price:</b> the stock price today.</li>
+                <li><b>Dip price and date:</b> where you think it falls, and when.</li>
+                <li><b>Rebound price and date:</b> where you think it recovers, and when.</li>
+                <li><b>IV change %:</b> IV (implied volatility) is how big a move the market expects. Higher IV makes options cost more. After a spike, GME's IV often stays high because traders keep paying for big-move bets. Enter a positive number if you expect that, a negative one if you expect IV to cool.</li>
+              </ul>
+              <h5>The five paths</h5>
+              <ul>
+                <li><b>Hold through.</b> Do nothing until the rebound, then sell. Wins if the rebound is big enough to pay for the dip and the time decay. Hurts if the dip is deep or long: your call loses value and may not recover. <span class="plLive" data-n="Hold through"></span></li>
+                <li><b>Sell at peak, rebuy at dip.</b> You sell your call now, wait, and buy a cheaper call at the dip. Wins if the dip really happens. Loses if the stock keeps rising, because you are out. <span class="plLive" data-n="Sell at peak, rebuy at dip"></span></li>
+                <li><b>Roll up-and-out at peak, back down at dip.</b> You swap to a call with a higher strike and a later date now, then swap back at the dip. Keeps you in the game with less decay. Hurts when spreads are wide, because you pay them four times. <span class="plLive" data-n="Roll up-and-out at peak, back down at dip"></span></li>
+                <li><b>Hedge: sell a call against it, buy back at dip.</b> You sell a second call now and collect cash. You buy it back cheaper at the dip. Wins on a dip. Hurts if the stock jumps: the call you sold costs you more than you collected. <span class="plLive" data-n="Hedge: sell a call against it, buy back at dip"></span></li>
+                <li><b>Hedge: buy a put (or put spread), sell at dip.</b> You buy a put now. It gains value as the stock falls, and you sell it at the dip. Wins on a deep dip. Hurts if the stock does not fall: the put expires worthless and you lose what you paid. <span class="plLive" data-n="Hedge: buy a put (or put spread), sell at dip"></span></li>
+              </ul>
+              <h5>How to read the results</h5>
+              <ul>
+                <li><b>Ranked list:</b> best final profit first, after spreads.</li>
+                <li><b>P/L chart:</b> each line is one path. It shows your total profit or loss if you closed everything at the peak, the dip and the rebound.</li>
+                <li><b>Steps table:</b> every trade in order. Cash is money in (+) or out (-).</li>
+                <li><b>Flags:</b> rule warnings. <b>Day trade:</b> buying and selling the same contract on the same day; four or more in 5 business days in a margin account under $25k makes you a pattern day trader. <b>Wash sale:</b> selling at a loss and buying the same contract back within 30 days; the tax loss is delayed. <b>T+1 / good-faith violation:</b> sale cash settles the next business day; in a cash account, buying with unsettled cash and selling before it settles breaks the rule.</li>
+              </ul>
+              <h5>Roll timing and order tickets</h5>
+              <p><b>Best moves for this position</b> (top of each position in My positions): enter only the contract, quantity and cost. The app builds GME's own price distribution from its last two years of daily moves (5,000 simulated paths, 5-day blocks to keep the fat tails), then scores selling now, holding, and rolling to other dates and strikes, each on every possible exit day. Expected is the average profit across the paths. Chance of profit, bad case (10th percentile) and good case (90th) show the risk. Market-implied is the same trade priced by the options' own implied volatility. The price target and by-date boxes are optional overrides.</p>
+              <p><b>P/L on every date</b> (when a price target is set): instead of one by date, the app prices each choice at your target on every trading day up to expiry (weekends and market holidays skipped). The line chart shows each choice's P/L over time with a dot on its best date. The table gives the best date and the P/L on your by date. The heat map shows the selected choice at the target and prices around it, one column per date. The by date you entered stays outlined.</p>
+              <p><b>Roll timing</b> (in My positions) compares rolling now, both legs together (plan A), with selling before the close and buying after the next open (plan B). Plan B leaves you in cash overnight: you dodge a gap down and miss a gap up. It pays a wider spread at the open and avoids one night of time decay. The gap numbers come from the last year of daily bars. Press Timing on any roll row to fill it in. Sell by about 2:45 PM CT. Buy after the open settles, about 8:45 to 9:00 AM CT. Plan B is not a day trade.</p>
+              <p><b>Weekend and day of week</b> (same panel): compares holding your option through the weekend with selling Friday before the close and rebuying Monday after the open, using real Friday-close to Monday-open gaps. The weekend costs three days of time decay, but markets usually price that in by Friday, so Monday's price already reflects it. That is a known effect, not a guarantee. A holiday weekend is flagged. The weekday bar chart and table show past patterns only: small sample, not predictive. A shuffle test says whether weekdays really differ or it is random noise.</p>
+              <p><b>Order ticket</b> shows the fields of Fidelity's options ticket, filled in for a choice. It never connects to Fidelity and never places an order. Check every field on Fidelity's ticket before you submit.</p>
+              <h5>Limits</h5>
+              <p>The result assumes the dip and rebound happen exactly as you enter them. Prices are model estimates from delayed data. Spreads are today's spreads. This is not advice.</p>
+              <h5>Worked example (your last run)</h5>
+              <div id="plEx" class="note">Press Run planner. Your numbers appear here.</div>
+            </details>
+            <div class="note">
+              The stock hits a peak you expect to fall. Compare five ways to
+              play the peak, the dip and the rebound. Every leg is repriced with
+              Black-Scholes at that point and pays the spread (sell at bid, buy
+              at ask). Results assume the dip and rebound happen as entered,
+              with IV held constant and today's spreads.
+            </div>
+            <form id="plform" class="posform">
+              <label>Position<select id="plPos"></select></label>
+              <label
+                >Peak price (now)<input id="plPeak" type="number" step="0.01"
+              /></label>
+              <label
+                >Dip price<input id="plDip" type="number" step="0.01"
+              /></label>
+              <label>Dip date<input id="plDipD" type="date" /><button type="button" class="today" data-today="date:plDipD">Today</button></label>
+              <label
+                >Rebound price<input id="plReb" type="number" step="0.01"
+              /></label>
+              <label>Rebound date<input id="plRebD" type="date" /><button type="button" class="today" data-today="date:plRebD">Today</button></label>
+              <label
+                >IV change % at dip/rebound<input
+                  id="plIv"
+                  type="number"
+                  step="1"
+                  value="0"
+              /></label>
+              <button class="on" type="submit">Run planner</button>
+            </form>
+            <div class="err" id="plerr"></div>
+            <div id="plout"></div>
+          </div>
+
+          <div class="note">
+            Estimates from delayed prices. Not advice. Prices are Black-Scholes
+            with each contract's own IV and a constant risk-free rate (<span
+              id="rfr"
+              >4.5%</span
+            >); probabilities are market-implied (lognormal), so they say what
+            the market prices in, not what will happen.
+          </div>
+          <div class="note">
+            Charts by
+            <a
+              href="https://www.tradingview.com/"
+              target="_blank"
+              rel="noopener"
+              >TradingView</a
+            >
+            Lightweight Charts.
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 10px">
+          <h3>Watchlist <span class="note">options delayed ~15 min</span></h3>
+          <div class="err" id="werr"></div>
+          <div class="tw"><table id="watch"></table></div>
+        </div>
+      </section>
+    </main>
+    <script
+      src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"
+      integrity="sha384-8J8e9bGIwf7e9BLO5rwf4zJwNRKcypGnvuGzORD/t4TrFA1gWbl3Hsi/RvyWwBKl"
+      crossorigin="anonymous"
+    ></script>
+    <script>
+      "use strict";
+      var S = {
+        sym: "GME",
+        tab: "O",
+        interval: "1m",
+        rng: "1D",
+        exp: "",
+        state: "closed",
+        timer: null,
+        fit: true,
+      };
+      var $ = function (id) {
+        return document.getElementById(id);
+      };
+      var INTERVALS = ["1m", "5m", "15m", "1D"],
+        RANGES = ["1D", "5D", "1M", "6M", "1Y"];
+
+      function esc(s) {
+        return String(s).replace(/[&<>"]/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+        });
+      }
+      function n(x, d) {
+        return x == null || isNaN(x)
+          ? "n/a"
+          : Number(x).toLocaleString("en-US", {
+              minimumFractionDigits: d == null ? 2 : d,
+              maximumFractionDigits: d == null ? 2 : d,
+            });
+      }
+      function big(x) {
+        if (x == null || isNaN(x)) return "n/a";
+        var a = Math.abs(x);
+        if (a >= 1e12) return n(x / 1e12, 2) + "T";
+        if (a >= 1e9) return n(x / 1e9, 2) + "B";
+        if (a >= 1e6) return n(x / 1e6, 2) + "M";
+        if (a >= 1e4) return n(x / 1e3, 1) + "K";
+        return n(x, 0);
+      }
+      /* API base: pages on github.io (or ?api=URL) call MattOffice over Tailscale; otherwise same origin. */
+      var API = (function () {
+        var q = new URLSearchParams(location.search).get("api");
+        if (q && /^https?:\/\/[\w.:-]+$/.test(q)) return q;
+        if (/\.github\.io$/.test(location.hostname))
+          return "https://mattoffice.tail790bf9.ts.net";
+        return "";
+      })();
+      var API_DOWN =
+        "Data comes from MattOffice over Tailscale. Turn Tailscale on and make sure MattOffice is on.";
+      function apiFetch(path, opt) {
+        return fetch(API + path, opt);
+      }
+      function api(path) {
+        return apiFetch(path)
+          .then(function (r) {
+            return r.json();
+          })
+          .catch(function () {
+            return { error: API ? API_DOWN : "Server not reachable." };
+          });
+      }
+      /* one-line colour legend: items are [kind, colour, text]; kind sw=box, ln=dashed line */
+      function lgd(items) {
+        return items
+          .map(function (i) {
+            var m =
+              i[0] === "ln"
+                ? '<span class="ln" style="color:' + i[1] + '"></span>'
+                : '<span class="sw" style="background:' + i[1] + '"></span>';
+            return "<span>" + m + i[2] + "</span>";
+          })
+          .join("");
+      }
+      function localToday() {
+        var d = new Date();
+        return (
+          d.getFullYear() +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0")
+        );
+      }
+      /* nearest expiration on or after today (else the last one) */
+      function nearestExp(list) {
+        var t = localToday(),
+          s = list.slice().sort();
+        for (var i = 0; i < s.length; i++) if (s[i] >= t) return s[i];
+        return s[s.length - 1];
+      }
+      /* Patch a panel in place: skip when unchanged, else update only the nodes,
+         text and attributes that differ (no blank, no flash, scroll kept). */
+      function patchNode(a, b) {
+        if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) {
+          a.replaceWith(b);
+          return;
+        }
+        if (a.nodeType !== 1) {
+          if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
+          return;
+        }
+        Array.from(a.attributes).forEach(function (at) {
+          if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+        });
+        Array.from(b.attributes).forEach(function (at) {
+          if (a.getAttribute(at.name) !== at.value)
+            a.setAttribute(at.name, at.value);
+        });
+        patchKids(a, b);
+      }
+      function patchKids(a, b) {
+        var bk = Array.from(b.childNodes);
+        while (a.childNodes.length > bk.length) a.removeChild(a.lastChild);
+        bk.forEach(function (nd, i) {
+          var c = a.childNodes[i];
+          if (c) patchNode(c, nd);
+          else a.appendChild(nd);
+        });
+      }
+      function setHTML(el, h) {
+        if (el._h === h) return;
+        el._h = h;
+        var t = el.cloneNode(false);
+        t.innerHTML = h;
+        patchKids(el, t);
+      }
+
+      /* ---------------- chart ---------------- */
+      var chart = null,
+        sCandle,
+        sUp,
+        sMid,
+        sLo,
+        sVol,
+        sShade,
+        sRsi;
+      function buildChart() {
+        if (chart) {
+          chart.remove();
+          chart = null;
+        }
+        var L = LightweightCharts;
+        chart = L.createChart($("chart"), {
+          autoSize: true,
+          layout: {
+            background: { type: "solid", color: "#0b0d10" },
+            textColor: "#8a93a0",
+            attributionLogo: false,
+            panes: { separatorColor: "#262b33" },
+          },
+          grid: {
+            vertLines: { color: "#161a20" },
+            horzLines: { color: "#161a20" },
+          },
+          rightPriceScale: { borderColor: "#262b33" },
+          timeScale: {
+            borderColor: "#262b33",
+            timeVisible: S.interval !== "1D",
+            secondsVisible: false,
+          },
+          crosshair: { mode: L.CrosshairMode.Normal },
+        });
+        sShade = chart.addSeries(
+          L.AreaSeries,
+          {
+            priceScaleId: "shade",
+            topColor: "rgba(130,140,200,0.18)",
+            bottomColor: "rgba(130,140,200,0.18)",
+            lineVisible: false,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false,
+            autoscaleInfoProvider: function () {
+              return { priceRange: { minValue: 0, maxValue: 1 } };
+            },
+          },
+          0,
+        );
+        chart.priceScale("shade").applyOptions({
+          scaleMargins: { top: 0, bottom: 0 },
+          visible: false,
+        });
+        sVol = chart.addSeries(
+          L.HistogramSeries,
+          {
+            priceScaleId: "vol",
+            priceFormat: { type: "volume" },
+            priceLineVisible: false,
+            lastValueVisible: false,
+          },
+          0,
+        );
+        chart.priceScale("vol").applyOptions({
+          scaleMargins: { top: 0.82, bottom: 0 },
+          visible: false,
+        });
+        sCandle = chart.addSeries(
+          L.CandlestickSeries,
+          {
+            upColor: "#26a69a",
+            downColor: "#ef5350",
+            borderVisible: false,
+            wickUpColor: "#26a69a",
+            wickDownColor: "#ef5350",
+          },
+          0,
+        );
+        var lo = {
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        };
+        sUp = chart.addSeries(
+          L.LineSeries,
+          Object.assign({ color: "#4da3ff" }, lo),
+          0,
+        );
+        sMid = chart.addSeries(
+          L.LineSeries,
+          Object.assign({ color: "#f0b429", lineStyle: 2 }, lo),
+          0,
+        );
+        sLo = chart.addSeries(
+          L.LineSeries,
+          Object.assign({ color: "#4da3ff" }, lo),
+          0,
+        );
+        sRsi = chart.addSeries(
+          L.LineSeries,
+          {
+            color: "#4da3ff",
+            lineWidth: 1,
+            priceLineVisible: false,
+            priceFormat: { type: "price", precision: 1, minMove: 0.1 },
+          },
+          1,
+        );
+        sRsi.createPriceLine({
+          price: 70,
+          color: "#5a6270",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "",
+        });
+        sRsi.createPriceLine({
+          price: 30,
+          color: "#5a6270",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "",
+        });
+        try {
+          var p = chart.panes();
+          p[0].setStretchFactor(3);
+          p[1].setStretchFactor(1);
+        } catch (e) {}
+      }
+      function loadBars() {
+        return api(
+          "/api/bars?sym=" +
+            S.sym +
+            "&interval=" +
+            S.interval +
+            "&rng=" +
+            S.rng,
+        ).then(function (d) {
+          if (d.error) {
+            $("chartnote").innerHTML =
+              '<span class="err">' + esc(d.error) + "</span>";
+            return;
+          }
+          var step = { "1m": 60, "5m": 300, "15m": 900, "1D": 86400 }[
+              d.interval
+            ],
+            b = d.bars,
+            c = [],
+            v = [],
+            sh = [],
+            u = [],
+            m = [],
+            l = [],
+            r = [];
+          b.forEach(function (x) {
+            c.push({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c });
+            v.push({
+              time: x.t,
+              value: x.v,
+              color:
+                x.c >= x.o ? "rgba(38,166,154,0.45)" : "rgba(239,83,80,0.45)",
+            });
+            if (x.s === "x") {
+              var pv = sh.length ? sh[sh.length - 1] : null;
+              // fill minute gaps inside an extended-hours run so the shade is solid
+              if (pv && pv.value === 1 && x.t - pv.time < 7200) {
+                for (var tt = pv.time + step; tt < x.t; tt += step)
+                  sh.push({ time: tt, value: 1 });
+              }
+              sh.push({ time: x.t, value: 1 });
+            } else sh.push({ time: x.t });
+            if (x.bu != null) {
+              u.push({ time: x.t, value: x.bu });
+              m.push({ time: x.t, value: x.bm });
+              l.push({ time: x.t, value: x.bl });
+            }
+            if (x.rsi != null) r.push({ time: x.t, value: x.rsi });
+          });
+          sCandle.setData(c);
+          sVol.setData(v);
+          sShade.setData(sh);
+          sUp.setData(u);
+          sMid.setData(m);
+          sLo.setData(l);
+          sRsi.setData(r);
+          if (S.fit) {
+            chart.timeScale().fitContent();
+            S.fit = false;
+          }
+          $("chartnote").innerHTML =
+            "Candles " +
+            d.interval +
+            ", " +
+            d.range +
+            (d.intraday ? ", shaded = pre/post market (ET)" : "") +
+            ". Bollinger Bands (20,2), RSI(14), volume. Yahoo bars, may lag up to ~15 min." +
+            (d.note ? ' <span class="err">' + esc(d.note) + "</span>" : "");
+        });
+      }
+      function drawButtons() {
+        function mk(el, list, cur, fn) {
+          el.innerHTML = "";
+          list.forEach(function (x) {
+            var b = document.createElement("button");
+            b.textContent = x;
+            if (x === cur) b.className = "on";
+            b.onclick = function () {
+              fn(x);
+            };
+            el.appendChild(b);
+          });
+        }
+        mk($("ivbar"), INTERVALS, S.interval, function (x) {
+          S.interval = x;
+          S.fit = true;
+          drawButtons();
+          buildChart();
+          loadBars();
+        });
+        mk($("rgbar"), RANGES, S.rng, function (x) {
+          S.rng = x;
+          S.fit = true;
+          drawButtons();
+          loadBars();
+        });
+      }
+
+      /* ---------------- quote ---------------- */
+      function row(k, v, cls) {
+        return (
+          '<div class="r"><span>' +
+          k +
+          '</span><span class="' +
+          (cls || "") +
+          '">' +
+          v +
+          "</span></div>"
+        );
+      }
+      function range(lo, hi, last) {
+        if (lo == null || hi == null) return "n/a";
+        var p =
+          hi > lo && last != null
+            ? Math.max(0, Math.min(100, ((last - lo) / (hi - lo)) * 100))
+            : 50;
+        return (
+          n(lo) +
+          ' <span style="display:inline-block;width:56px;height:4px;background:#262b33;position:relative;vertical-align:middle"><i style="position:absolute;left:' +
+          p +
+          '%;top:-3px;width:3px;height:10px;background:#4da3ff"></i></span> ' +
+          n(hi)
+        );
+      }
+      function loadQuote() {
+        return api("/api/quote?sym=" + S.sym).then(function (q) {
+          if (q.error) {
+            $("qerr").textContent = q.error;
+            setHTML($("stats"), "");
+            return;
+          }
+          $("qerr").textContent = "";
+          S.state = q.state;
+          var cl = q.change >= 0 ? "up" : "dn";
+          setHead(q);
+          $("qnote").textContent = "Yahoo, may lag ~15 min. As of " + q.asof;
+          var h = "";
+          h += row("Last", n(q.last));
+          h += row(
+            "Change",
+            (q.change >= 0 ? "+" : "") +
+              n(q.change) +
+              " / " +
+              (q.pct >= 0 ? "+" : "") +
+              n(q.pct) +
+              "%",
+            cl,
+          );
+          h +=
+            '<div class="r full"><span>Day range</span><span>' +
+            range(q.day_low, q.day_high, q.last) +
+            "</span></div>";
+          h +=
+            '<div class="r full"><span>52W range</span><span>' +
+            range(q.y_low, q.y_high, q.last) +
+            "</span></div>";
+          h += row("Volume", n(q.volume, 0));
+          h += row("10-day avg vol", n(q.avg10, 0));
+          h += row("90-day avg vol", n(q.avg90, 0));
+          h += row(
+            "RVOL (pace-adj)",
+            q.rvol == null ? "n/a" : n(q.rvol, 2) + "x",
+          );
+          h += row("Prev close", n(q.prev));
+          h += row("VWAP (today 1m)", n(q.vwap, 4));
+          h += row("Market cap", q.mcap == null ? "n/a" : "$" + big(q.mcap));
+          h += row("Float", big(q.float));
+          h += row("Shares out", n(q.shares_out, 0));
+          h += row("P/E", n(q.pe));
+          h += row("EPS", n(q.eps));
+          h += row(
+            "Short % float",
+            q.short_pct == null ? "n/a" : n(q.short_pct) + "%",
+          );
+          h += row("Shares short", big(q.shares_short));
+          h += row("Prior shares short", big(q.shares_short_prior));
+          h += row("Days to cover", n(q.days_to_cover));
+          h += row("Short int. date", q.short_date || "n/a");
+          h += row("Earnings date", q.earnings || "n/a");
+          h += row("Sector", esc(q.sector || "n/a"));
+          h += row("Industry", esc(q.industry || "n/a"));
+          h += row("Analyst", esc(q.analyst || "n/a"));
+          setHTML($("stats"), h);
+        });
+      }
+      function loadFinra() {
+        return api("/api/finra?sym=" + S.sym).then(function (d) {
+          if (d.error) {
+            $("finra").textContent = d.error;
+            return;
+          }
+          var h = "<table>";
+          d.rows.forEach(function (r) {
+            h +=
+              '<tr><td style="text-align:left">' +
+              r.date +
+              "</td><td>" +
+              big(r.short) +
+              " / " +
+              big(r.total) +
+              "</td><td><b>" +
+              n(r.ratio, 1) +
+              "%</b></td></tr>";
+          });
+          $("finra").innerHTML =
+            h +
+            "</table>Daily, published after the close. Short volume is not short interest.";
+        });
+      }
+
+      /* ---------------- options ---------------- */
+      var watching = {},
+        OD = null,
+        ochart = null,
+        oLine,
+        oVol;
+      function mark(r) {
+        if (!r) return null;
+        if (r.bid > 0 && r.ask > 0) return (r.bid + r.ask) / 2;
+        return r.last;
+      }
+      function card(k, v) {
+        return (
+          '<div class="card"><div class="k">' +
+          k +
+          '</div><div class="v">' +
+          v +
+          "</div></div>"
+        );
+      }
+      function buildOChart() {
+        S.ofit = false;
+        if (ochart) {
+          ochart.remove();
+          ochart = null;
+        }
+        var L = LightweightCharts;
+        ochart = L.createChart($("ochart"), {
+          autoSize: true,
+          layout: {
+            background: { type: "solid", color: "#12151a" },
+            textColor: "#8a93a0",
+            attributionLogo: false,
+          },
+          grid: {
+            vertLines: { color: "#161a20" },
+            horzLines: { color: "#161a20" },
+          },
+          rightPriceScale: { borderColor: "#262b33" },
+          timeScale: {
+            borderColor: "#262b33",
+            timeVisible: true,
+            secondsVisible: false,
+          },
+        });
+        oVol = ochart.addSeries(L.HistogramSeries, {
+          priceScaleId: "vol",
+          priceFormat: { type: "volume" },
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        ochart.priceScale("vol").applyOptions({
+          scaleMargins: { top: 0.75, bottom: 0 },
+          visible: false,
+        });
+        oLine = ochart.addSeries(L.LineSeries, {
+          color: "#4da3ff",
+          lineWidth: 2,
+          priceLineVisible: false,
+        });
+      }
+      function loadOChart() {
+        return api("/api/bars?sym=" + S.sym + "&interval=15m&rng=5D").then(
+          function (d) {
+            if (d.error) {
+              $("ochartnote").textContent = d.error;
+              return;
+            }
+            if (!ochart) buildOChart();
+            oLine.setData(
+              d.bars.map(function (x) {
+                return { time: x.t, value: x.c };
+              }),
+            );
+            oVol.setData(
+              d.bars.map(function (x) {
+                return {
+                  time: x.t,
+                  value: x.v,
+                  color:
+                    x.c >= x.o ? "rgba(38,166,154,0.5)" : "rgba(239,83,80,0.5)",
+                };
+              }),
+            );
+            if (!S.ofit) {
+              ochart.timeScale().fitContent();
+              S.ofit = true;
+            }
+            $("ochartnote").textContent =
+              "Last 5 days, 15-minute price line with volume. Yahoo bars, may lag ~15 min.";
+          },
+        );
+      }
+      function setHead(q) {
+        S.q = q;
+        var cl = q.change >= 0 ? "up" : "dn";
+        setHTML(
+          $("hdrt"),
+          "<b>" +
+            esc(q.sym) +
+            " " +
+            n(q.last) +
+            '</b> <span class="' +
+            cl +
+            '">' +
+            (q.change >= 0 ? "+" : "") +
+            n(q.change) +
+            " (" +
+            (q.pct >= 0 ? "+" : "") +
+            n(q.pct) +
+            '%)</span> <span class="mut">Vol ' +
+            big(q.volume) +
+            " | RVOL " +
+            (q.rvol == null ? "n/a" : n(q.rvol, 2) + "x") +
+            " | " +
+            q.state +
+            "</span>",
+        );
+      }
+      /* volume graphic: per-strike call vs put volume (OI faint), spot + max pain lines */
+      function volChart(rows, d) {
+        var el = $("chVol"),
+          W = Math.max(
+            300,
+            el.clientWidth || document.documentElement.clientWidth - 40,
+          ),
+          H = 240,
+          pl = 46,
+          pb = 24,
+          pt = 40,
+          pr = 8;
+        el.setAttribute("viewBox", "0 0 " + W + " " + H);
+        if (!rows.length) {
+          setHTML(
+            el,
+            '<text x="10" y="30" fill="#8a93a0">No strikes match the filter.</text>',
+          );
+          return;
+        }
+        var mx = 1;
+        rows.forEach(function (r) {
+          mx = Math.max(mx, r.cv, r.pv, r.coi, r.poi);
+        });
+        var y = function (v) {
+          return pt + ((mx - v) / mx) * (H - pt - pb);
+        };
+        var bw = (W - pl - pr) / rows.length;
+        var s =
+          '<text x="8" y="14" fill="#d8dde4" font-size="12">Volume by strike ' +
+          d.exp +
+          '</text><text x="8" y="27" font-size="11"><tspan fill="#26a69a">calls</tspan>  <tspan fill="#ef5350">puts</tspan>  <tspan fill="#8a93a0">faint = OI</tspan></text>';
+        s +=
+          '<line x1="' +
+          pl +
+          '" x2="' +
+          (W - pr) +
+          '" y1="' +
+          y(0) +
+          '" y2="' +
+          y(0) +
+          '" stroke="#3a414c"/>';
+        s +=
+          '<text x="' +
+          (pl - 4) +
+          '" y="' +
+          (pt + 4) +
+          '" fill="#8a93a0" font-size="10" text-anchor="end">' +
+          big(mx) +
+          "</text>";
+        var step = Math.max(1, Math.ceil(rows.length / 14)),
+          spx = null,
+          mpx = null,
+          bestS = 1e18,
+          bestM = 1e18;
+        rows.forEach(function (r, i) {
+          var x = pl + i * bw,
+            w = Math.max(1, bw * 0.42 - 0.5);
+          function rect(xo, v, col, op) {
+            var yy = y(v);
+            return (
+              '<rect x="' +
+              xo.toFixed(1) +
+              '" y="' +
+              yy.toFixed(1) +
+              '" width="' +
+              w.toFixed(1) +
+              '" height="' +
+              Math.max(0, y(0) - yy).toFixed(1) +
+              '" fill="' +
+              col +
+              '" opacity="' +
+              op +
+              '"/>'
+            );
+          }
+          s += rect(x + bw * 0.06, r.coi, "#26a69a", 0.22);
+          s += rect(x + bw * 0.52, r.poi, "#ef5350", 0.22);
+          s += rect(x + bw * 0.06, r.cv, "#26a69a", 1);
+          s += rect(x + bw * 0.52, r.pv, "#ef5350", 1);
+          s +=
+            '<rect class="hit" data-k="' +
+            r.k +
+            '" x="' +
+            x.toFixed(1) +
+            '" y="' +
+            pt +
+            '" width="' +
+            bw.toFixed(1) +
+            '" height="' +
+            (H - pt - pb) +
+            '" fill="transparent" style="cursor:pointer"><title>' +
+            n(r.k, 2) +
+            ": calls vol " +
+            n(r.cv, 0) +
+            " / OI " +
+            n(r.coi, 0) +
+            "; puts vol " +
+            n(r.pv, 0) +
+            " / OI " +
+            n(r.poi, 0) +
+            "</title></rect>";
+          if (i % step === 0)
+            s +=
+              '<text x="' +
+              (x + bw / 2).toFixed(1) +
+              '" y="' +
+              (H - 8) +
+              '" fill="#8a93a0" font-size="9" text-anchor="middle">' +
+              n(r.k, r.k % 1 ? 1 : 0) +
+              "</text>";
+          if (Math.abs(r.k - d.spot) < bestS) {
+            bestS = Math.abs(r.k - d.spot);
+            spx = x + bw / 2;
+          }
+          if (
+            d.summary.max_pain != null &&
+            Math.abs(r.k - d.summary.max_pain) < bestM
+          ) {
+            bestM = Math.abs(r.k - d.summary.max_pain);
+            mpx = x + bw / 2;
+          }
+        });
+        // place lines by interpolating on the strike axis
+        function xAt(v) {
+          if (v <= rows[0].k) return pl + bw / 2;
+          if (v >= rows[rows.length - 1].k)
+            return pl + (rows.length - 0.5) * bw;
+          for (var i = 0; i < rows.length - 1; i++)
+            if (v >= rows[i].k && v <= rows[i + 1].k)
+              return (
+                pl +
+                (i + 0.5 + (v - rows[i].k) / (rows[i + 1].k - rows[i].k)) * bw
+              );
+        }
+        if (d.spot != null) {
+          spx = xAt(d.spot);
+          s +=
+            '<line x1="' +
+            spx +
+            '" x2="' +
+            spx +
+            '" y1="' +
+            pt +
+            '" y2="' +
+            (H - pb) +
+            '" stroke="#f0b429" stroke-dasharray="3 3"/><text x="' +
+            spx +
+            '" y="' +
+            (pt - 3) +
+            '" fill="#f0b429" font-size="9" text-anchor="middle">spot ' +
+            n(d.spot) +
+            "</text>";
+        }
+        if (d.summary.max_pain != null) {
+          mpx = xAt(d.summary.max_pain);
+          s +=
+            '<line x1="' +
+            mpx +
+            '" x2="' +
+            mpx +
+            '" y1="' +
+            pt +
+            '" y2="' +
+            (H - pb) +
+            '" stroke="#b388ff" stroke-dasharray="2 3"/><text x="' +
+            mpx +
+            '" y="' +
+            (H - 14) +
+            '" fill="#b388ff" font-size="9" text-anchor="middle">max pain ' +
+            n(d.summary.max_pain) +
+            "</text>";
+        }
+        setHTML(el, s);
+      }
+      function renderOptions() {
+        var d = OD;
+        if (!d) return;
+        var N = Math.max(1, parseInt($("fN").value, 10) || 15),
+          MV = Math.max(0, parseInt($("fV").value, 10) || 0);
+        var ks = d.chain.map(function (r) {
+          return r.k;
+        });
+        var ai = ks.indexOf(d.atm);
+        var rows = d.chain.filter(function (r, i) {
+          if (Math.abs(i - ai) > N) return false;
+          var v = (r.C ? r.C.vol : 0) + (r.P ? r.P.vol : 0);
+          return v >= MV;
+        });
+        volChart(
+          rows.map(function (r) {
+            return {
+              k: r.k,
+              cv: r.C ? r.C.vol : 0,
+              pv: r.P ? r.P.vol : 0,
+              coi: r.C ? r.C.oi : 0,
+              poi: r.P ? r.P.oi : 0,
+            };
+          }),
+          d,
+        );
+        var one =
+          "<th></th><th>Bid</th><th>Ask</th><th>Mark</th><th>Last</th><th>Chg</th><th>Vol</th><th>OI</th><th>V/OI</th><th>IV</th><th>Delta</th>";
+        var h =
+          S.side === "B"
+            ? '<tr><th colspan="11">CALLS</th><th class="k">Strike</th><th colspan="11">PUTS</th></tr>' +
+              '<tr><th></th><th>Bid</th><th>Ask</th><th>Mark</th><th>Last</th><th>Chg</th><th>Vol</th><th>OI</th><th>V/OI</th><th>IV</th><th>Delta</th><th class="k"></th><th>Delta</th><th>IV</th><th>V/OI</th><th>OI</th><th>Vol</th><th>Chg</th><th>Last</th><th>Mark</th><th>Ask</th><th>Bid</th><th></th></tr>'
+            : '<tr><th class="k">Strike</th>' +
+              one.replace(
+                "<th></th>",
+                "<th>" + (S.side === "C" ? "CALLS" : "PUTS") + "</th>",
+              ) +
+              "</tr>";
+        rows.forEach(function (r) {
+          h +=
+            "<tr" +
+            (r.k === d.atm ? ' class="atm"' : "") +
+            ' id="k' +
+            String(r.k).replace(".", "_") +
+            '">' +
+            (S.side === "B"
+              ? side(r.C, false) +
+                '<td class="k">' +
+                n(r.k, 2) +
+                "</td>" +
+                side(r.P, true)
+              : '<td class="k">' +
+                n(r.k, 2) +
+                "</td>" +
+                side(S.side === "C" ? r.C : r.P, false)) +
+            "</tr>";
+        });
+        if (!rows.length)
+          h +=
+            '<tr><td colspan="23" class="mut" style="text-align:left">No strikes match the filter.</td></tr>';
+        setHTML($("chain"), h);
+      }
+      /* strike x expiration grid (one CBOE fetch holds every expiration) */
+      function renderGrid() {
+        var d = OD;
+        if (!d || !d.grid) return;
+        var g = d.grid,
+          cells = g[S.gside],
+          m = S.gmetric;
+        var val = function (c) {
+          if (!c) return null;
+          if (m === "pct")
+            return c[0] == null || !d.spot ? null : (c[0] / d.spot) * 100;
+          var v = c[+m];
+          if (m === "3" && !(v > 0)) return null; // CBOE reports IV 0 when it has none
+          return v == null ? null : +m === 4 ? Math.abs(v) : v;
+        };
+        var fmt = function (c, v) {
+          if (v == null) return "-";
+          if (m === "pct") return n(v, 1) + "%";
+          if (m === "1" || m === "2") return big(v);
+          if (m === "3") return n(v * 100, 0) + "%";
+          if (m === "4") return n(c[4], 2);
+          return n(v);
+        };
+        var vs = [];
+        cells.forEach(function (row) {
+          row.forEach(function (c) {
+            var v = val(c);
+            if (v != null && v > 0) vs.push(v);
+          });
+        });
+        vs.sort(function (a, b) {
+          return a - b;
+        });
+        // colour scale clipped to the 5th..95th percentile of this metric
+        var pct = function (p) {
+          return vs.length ? vs[Math.round((vs.length - 1) * p)] : 0;
+        };
+        var lo = pct(0.05),
+          hi = pct(0.95);
+        // volume and OI span decades: log scale. Prices, IV, delta: linear (keeps a visible gradient)
+        var lg = m === "1" || m === "2";
+        var sc = function (v) {
+          if (v == null || !(v > 0) || !(hi > lo)) return 0;
+          v = Math.min(hi, Math.max(lo, v));
+          return lg
+            ? (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))
+            : (v - lo) / (hi - lo);
+        };
+        // dark blue (low) -> teal -> amber (high): hue and lightness both climb
+        var heat = function (t) {
+          return (
+            "hsl(" +
+            Math.round(222 - 178 * t) +
+            "," +
+            Math.round(55 + 15 * t) +
+            "%," +
+            Math.round(16 + 24 * t) +
+            "%)"
+          );
+        };
+        var fv = function (v) {
+          if (m === "pct") return n(v, 1) + "%";
+          if (m === "1" || m === "2") return big(v);
+          if (m === "3") return n(v * 100, 0) + "%";
+          if (m === "4") return n(v, 2);
+          return n(v);
+        };
+        var GM = {
+          0: "Mark",
+          1: "Volume",
+          2: "Open interest",
+          3: "IV",
+          4: "Delta (absolute)",
+          pct: "Mark as % of spot",
+        };
+        var gstops = [0, 0.25, 0.5, 0.75, 1].map(heat).join(",");
+        setHTML(
+          $("gLeg"),
+          vs.length
+            ? "<span>" +
+                GM[m] +
+                ": low " +
+                fv(lo) +
+                '<span class="gb" style="background:linear-gradient(90deg,' +
+                gstops +
+                ')"></span>high ' +
+                fv(hi) +
+                (lg ? " (log scale)" : "") +
+                '</span><span><span class="sw" style="background:#0b0d10;border:1px solid #3a414c"></span>dark "-" = not listed</span><span>5th-95th percentile</span>'
+            : '<span>No values for this metric. Dark "-" = not listed.</span>',
+        );
+        var atm = g.strikes.reduce(function (b, k) {
+          return Math.abs(k - d.spot) < Math.abs(b - d.spot) ? k : b;
+        }, g.strikes[0]);
+        var h = '<tr><th class="k">Strike</th>';
+        g.exps.forEach(function (e) {
+          h += "<th>" + e.slice(2) + "</th>";
+        });
+        h += "</tr>";
+        g.strikes.forEach(function (k, i) {
+          h +=
+            "<tr" +
+            (k === atm ? ' class="atm"' : "") +
+            '><td class="k">' +
+            n(k, k % 1 ? 1 : 0) +
+            "</td>";
+          cells[i].forEach(function (c, j) {
+            var v = val(c);
+            if (!c) {
+              h += '<td class="na">-</td>';
+              return;
+            }
+            h +=
+              '<td data-ge="' +
+              g.exps[j] +
+              '" data-gk="' +
+              k +
+              '" title="' +
+              c[5] +
+              '" style="background:' +
+              heat(sc(v)) +
+              '">' +
+              fmt(c, v) +
+              "</td>";
+          });
+          h += "</tr>";
+        });
+        setHTML($("grid"), h);
+      }
+      function segs() {
+        [
+          ["gSide", S.gside],
+          ["cSide", S.side],
+        ].forEach(function (x) {
+          Array.prototype.forEach.call($(x[0]).children, function (b) {
+            b.className = b.dataset.v === x[1] ? "on" : "";
+          });
+        });
+      }
+      $("gSide").onclick = function (e) {
+        if (!e.target.dataset.v) return;
+        S.gside = e.target.dataset.v;
+        segs();
+        renderGrid();
+      };
+      $("cSide").onclick = function (e) {
+        if (!e.target.dataset.v) return;
+        S.side = e.target.dataset.v;
+        segs();
+        renderOptions();
+      };
+      $("gMetric").onchange = function () {
+        S.gmetric = this.value;
+        renderGrid();
+      };
+      setHTML(
+        $("cLeg"),
+        lgd([
+          ["sw", "#1f3550", "blue row = at the money"],
+          ["sw", "#f0b429", "orange volume = volume above open interest"],
+          ["sw", "#26a69a", "green change = up"],
+          ["sw", "#ef5350", "red change = down"],
+        ]),
+      );
+      setHTML(
+        $("vLeg"),
+        lgd([
+          ["sw", "#26a69a", "calls volume"],
+          ["sw", "#ef5350", "puts volume"],
+          ["sw", "rgba(138,147,160,.35)", "faint = open interest"],
+          ["ln", "#f0b429", "spot"],
+          ["ln", "#b388ff", "max pain"],
+        ]),
+      );
+      setHTML(
+        $("aLeg"),
+        '<span style="color:var(--warn)">Sell now</span><span style="color:var(--acc)">Hold</span><span style="color:#b388ff">Roll</span><span>(label colours in the ranked list)</span><span><span class="sw" style="background:var(--up)"></span>green $ = gain</span><span><span class="sw" style="background:var(--dn)"></span>red $ = loss</span><span>By-date matrix: <span class="sw" style="background:hsl(168,60%,38%)"></span>gain <span class="sw" style="background:hsl(1,65%,40%)"></span>loss, outline = your by date</span><span>Best moves: green $ = gain, red $ = loss; Expected vs Market-implied shows whether the edge is real moves or just pricing</span><span>Timing chart: <span class="sw" style="background:#4da3ff"></span>daily return <span class="sw" style="background:#f0b429"></span>overnight gap</span><span>Timing and Ticket buttons only fill in forms; nothing is sent to a broker</span>',
+      );
+      S.side = window.innerWidth < 700 ? "C" : "B";
+      S.gside = "C";
+      S.gmetric = "0";
+      segs();
+      function loadOptions() {
+        return api(
+          "/api/options?sym=" + S.sym + "&exp=" + encodeURIComponent(S.exp),
+        ).then(function (d) {
+          if (d.error) {
+            $("oerr").textContent = d.error;
+            return;
+          }
+          $("oerr").textContent = "";
+          S.exp = d.exp;
+          OD = d;
+          $("onote").textContent =
+            d.source + ", delayed ~15 min (as of " + d.asof + ")";
+          var sel = $("expsel");
+          if (
+            sel.dataset.sym !== S.sym ||
+            sel.options.length !== d.exps.length
+          ) {
+            sel.innerHTML = d.exps
+              .map(function (e) {
+                return "<option>" + e + "</option>";
+              })
+              .join("");
+            sel.dataset.sym = S.sym;
+          }
+          sel.value = d.exp;
+          var s = d.summary;
+          setHTML(
+            $("osum"),
+            card("Spot", n(d.spot)) +
+              card(
+                "Call / put volume",
+                big(s.call_vol) + " / " + big(s.put_vol),
+              ) +
+              card("P/C ratio (volume)", n(s.pc_vol)) +
+              card("P/C ratio (OI)", n(s.pc_oi)) +
+              card("Max pain", s.max_pain == null ? "n/a" : n(s.max_pain)) +
+              card("Call / put OI", big(s.call_oi) + " / " + big(s.put_oi)),
+          );
+          watching = {};
+          d.watching.forEach(function (o) {
+            watching[o] = 1;
+          });
+          renderOptions();
+          renderGrid();
+        });
+      }
+      function side(r, rev) {
+        if (!r) return '<td colspan="11" class="mut">-</td>';
+        var star =
+          '<td><span class="star' +
+          (watching[r.occ] ? " on" : "") +
+          '" data-occ="' +
+          r.occ +
+          '" title="Watch">' +
+          (watching[r.occ] ? "★" : "☆") +
+          "</span></td>";
+        var vf = r.vol > r.oi && r.vol > 0 ? ' class="flag"' : "";
+        var ch = r.change,
+          cc = ch == null ? "" : ch >= 0 ? "up" : "dn";
+        var tds = [
+          "<td>" + n(r.bid) + "</td>",
+          "<td>" + n(r.ask) + "</td>",
+          "<td><b>" + n(mark(r)) + "</b></td>",
+          "<td>" + n(r.last) + "</td>",
+          '<td class="' +
+            cc +
+            '">' +
+            (ch == null ? "n/a" : (ch >= 0 ? "+" : "") + n(ch)) +
+            "</td>",
+          "<td" + vf + ">" + n(r.vol, 0) + "</td>",
+          "<td>" + n(r.oi, 0) + "</td>",
+          "<td>" + (r.oi > 0 ? n(r.vol / r.oi, 2) : "n/a") + "</td>",
+          "<td>" + (r.iv ? n(r.iv * 100, 1) + "%" : "n/a") + "</td>",
+          "<td>" + (r.delta == null ? "n/a" : n(r.delta, 2)) + "</td>",
+        ];
+        if (rev) {
+          tds.reverse();
+          return tds.join("") + star;
+        }
+        return star + tds.join("");
+      }
+
+      /* ---------------- position advisor ---------------- */
+      var ADV = [];
+      function usd(x, sign) {
+        if (x == null || isNaN(x)) return "n/a";
+        return (x < 0 ? "-" : sign ? "+" : "") + "$" + n(Math.abs(x), 0);
+      }
+      function plc(x) {
+        return x >= 0 ? "up" : "dn";
+      }
+      var PCOL = ["#8a93a0", "#4da3ff", "#26a69a", "#f0b429", "#b388ff"];
+      function payoff(c) {
+        var W = Math.max(
+            300,
+            ($("advisor").clientWidth ||
+              document.documentElement.clientWidth - 24) - 50,
+          ),
+          H = 230,
+          pl = 54,
+          pb = 24,
+          pt = 20,
+          pr = 10;
+        var xs = c.x,
+          xmin = xs[0],
+          xmax = xs[xs.length - 1],
+          lo = 0,
+          hi = 0;
+        c.series.forEach(function (s) {
+          s.y.forEach(function (v) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+          });
+        });
+        if (hi === lo) hi = lo + 1;
+        var X = function (v) {
+            return pl + ((v - xmin) / (xmax - xmin)) * (W - pl - pr);
+          },
+          Y = function (v) {
+            return pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
+          };
+        var s = "";
+        s +=
+          '<line x1="' +
+          pl +
+          '" x2="' +
+          (W - pr) +
+          '" y1="' +
+          Y(0) +
+          '" y2="' +
+          Y(0) +
+          '" stroke="#3a414c"/>';
+        s +=
+          '<text x="' +
+          (pl - 4) +
+          '" y="' +
+          (pt + 4) +
+          '" fill="#8a93a0" font-size="10" text-anchor="end">' +
+          usd(hi) +
+          "</text>";
+        s +=
+          '<text x="' +
+          (pl - 4) +
+          '" y="' +
+          (H - pb) +
+          '" fill="#8a93a0" font-size="10" text-anchor="end">' +
+          usd(lo) +
+          "</text>";
+        for (var i = 0; i <= 4; i++) {
+          var v = xmin + ((xmax - xmin) * i) / 4;
+          s +=
+            '<text x="' +
+            X(v).toFixed(1) +
+            '" y="' +
+            (H - 8) +
+            '" fill="#8a93a0" font-size="10" text-anchor="middle">$' +
+            n(v, 1) +
+            "</text>";
+        }
+        function vline(v, col, lab, dy) {
+          if (v == null || v < xmin || v > xmax) return;
+          s +=
+            '<line x1="' +
+            X(v) +
+            '" x2="' +
+            X(v) +
+            '" y1="' +
+            pt +
+            '" y2="' +
+            (H - pb) +
+            '" stroke="' +
+            col +
+            '" stroke-dasharray="3 3"/><text x="' +
+            (X(v) + 3) +
+            '" y="' +
+            (pt + dy) +
+            '" fill="' +
+            col +
+            '" font-size="9">' +
+            lab +
+            "</text>";
+        }
+        vline(c.spot, "#f0b429", "now " + n(c.spot), 8);
+        vline(c.be, "#8a93a0", "breakeven " + n(c.be), 20);
+        vline(c.target, "#ff8a65", "target " + n(c.target), 32);
+        c.series.forEach(function (se, j) {
+          s +=
+            '<polyline fill="none" stroke="' +
+            PCOL[j % PCOL.length] +
+            '" stroke-width="2" points="' +
+            se.y
+              .map(function (v, i) {
+                return X(xs[i]).toFixed(1) + "," + Y(v).toFixed(1);
+              })
+              .join(" ") +
+            '"/>';
+        });
+        var lg = lgd(
+          c.series
+            .map(function (se, j) {
+              return ["sw", PCOL[j % PCOL.length], esc(se.name)];
+            })
+            .concat([
+              ["ln", "#f0b429", "now"],
+              ["ln", "#8a93a0", "breakeven"],
+              ["ln", "#ff8a65", "target"],
+            ]),
+        );
+        return (
+          '<div class="lgd">' +
+          lg +
+          '</div><svg viewBox="0 0 ' +
+          W +
+          " " +
+          H +
+          '" class="pay">' +
+          s +
+          "</svg>"
+        );
+      }
+      function renderAdv(a) {
+        if (a.error)
+          return (
+            '<div class="pos"><div class="ph"><b>' +
+            esc(a.label) +
+            '</b> <span class="star on" data-pid="' +
+            a.id +
+            '" title="Remove">✕</span></div><div class="err">' +
+            esc(a.error) +
+            "</div></div>"
+          );
+        var p = a.pos,
+          s = a.sell,
+          hd = a.hold,
+          tm = a.mode === "target";
+        var h =
+          '<div class="pos"><div class="ph"><b>' +
+          esc(a.label) +
+          "</b> x" +
+          p.contracts +
+          " | paid $" +
+          n(p.cost) +
+          "/sh (" +
+          usd(a.basis) +
+          ") | now bid " +
+          n(a.bid) +
+          " / ask " +
+          n(a.ask) +
+          " | IV " +
+          n(a.iv * 100, 1) +
+          "% | stock " +
+          n(a.spot) +
+          (tm ? " | target $" + n(p.target) + " by " + p.by : "") +
+          ' <span class="star on" data-pid="' +
+          a.id +
+          '" title="Remove">✕</span></div>';
+        h += recCard(a);
+        h += bdCard(a);
+        h += "<h4>Ranked: best value first</h4>";
+        if (!tm)
+          h +=
+            '<div class="note">No price target: by market pricing these choices are worth about the same; the differences below are trading costs and time decay. Set a target to rank by profit.</div>';
+        h += '<ol class="rk">';
+        a.ranking.forEach(function (r) {
+          h +=
+            '<li class="' +
+            r.kind +
+            '"><b>' +
+            esc(r.label) +
+            "</b> - " +
+            esc(r.reason) +
+            ' <button type="button" class="today" data-tk="' +
+            r.kind +
+            "|" +
+            a.id +
+            "|" +
+            (r.occ || "") +
+            '">Ticket</button></li>'
+        });
+        h += "</ol>";
+        h += '<div class="three">';
+        h +=
+          '<div class="card"><div class="k">SELL NOW</div>' +
+          "<div>At bid: <b>" +
+          usd(s.bid_proceeds) +
+          '</b> <span class="' +
+          plc(s.pl_bid) +
+          '">' +
+          usd(s.pl_bid, 1) +
+          "</span></div>" +
+          "<div>At mid: " +
+          usd(s.mid_proceeds) +
+          ' <span class="' +
+          plc(s.pl_mid) +
+          '">' +
+          usd(s.pl_mid, 1) +
+          "</span></div>" +
+          "<div>Slippage (mid - bid): " +
+          usd(s.slippage) +
+          "</div></div>";
+        h +=
+          '<div class="card"><div class="k">HOLD</div>' +
+          "<div>Delta " +
+          n(hd.delta, 2) +
+          " | theta " +
+          usd(hd.theta_day, 1) +
+          "/day</div>" +
+          "<div>" +
+          n(hd.days, 0) +
+          " days left | breakeven $" +
+          n(hd.breakeven) +
+          "</div>" +
+          "<div>Chance ITM at expiry: " +
+          n(hd.prob_itm * 100, 0) +
+          "% | chance of profit: " +
+          n(hd.pop * 100, 0) +
+          "%</div>" +
+          (tm
+            ? '<div>At target: <span class="' +
+              plc(hd.pl_target) +
+              '">' +
+              usd(hd.pl_target, 1) +
+              "</span></div>"
+            : "") +
+          "</div>";
+        h += "</div>";
+        h +=
+          '<h4>Hold: profit or loss at expiry by stock price</h4><div class="tw"><table><tr><th>Stock move</th>';
+        hd.ladder.forEach(function (l) {
+          h += "<th>" + (l.pct > 0 ? "+" : "") + l.pct + "%</th>";
+        });
+        h += '</tr><tr><td style="text-align:left">Stock price</td>';
+        hd.ladder.forEach(function (l) {
+          h += "<td>$" + n(l.S) + "</td>";
+        });
+        h += '</tr><tr><td style="text-align:left">P/L</td>';
+        hd.ladder.forEach(function (l) {
+          h += '<td class="' + plc(l.pl) + '">' + usd(l.pl, 1) + "</td>";
+        });
+        h += "</tr></table></div>";
+        var rf = (S.rollf || {})[a.id] || "best",
+          all = a.roll_all || a.rolls,
+          seen = {},
+          list =
+            rf === "top"
+              ? a.rolls
+              : rf === "best"
+                ? all.filter(function (r) {
+                    if (seen[r.exp]) return false;
+                    seen[r.exp] = 1;
+                    return true;
+                  })
+                : all.filter(function (r) {
+                    return r.exp === rf;
+                  });
+        var dates = [];
+        all.forEach(function (r) {
+          if (dates.indexOf(r.exp) < 0) dates.push(r.exp);
+        });
+        dates.sort();
+        h +=
+          '<h4>Roll: close at bid, open at ask <button type="button" class="today" data-rtoday="' +
+          a.id +
+          '" title="Nearest expiration on or after today">Today</button><select class="rollf" data-rid="' +
+          a.id +
+          '">' +
+          [
+            ["best", "All dates: best per date"],
+            ["top", "Top 5 ranked"],
+          ]
+            .concat(
+              dates.map(function (e) {
+                return [e, e];
+              }),
+            )
+            .map(function (o) {
+              return (
+                '<option value="' +
+                o[0] +
+                '"' +
+                (o[0] === rf ? " selected" : "") +
+                ">" +
+                o[1] +
+                "</option>"
+              );
+            })
+            .join("") +
+          "</select></h4>";
+        if (!list.length)
+          h +=
+            '<div class="note">No usable roll candidates (no other expirations with prices).</div>';
+        else {
+          h +=
+            '<div class="tw"><table><tr><th style="text-align:left">Roll to</th><th>Type</th><th>Net</th><th>New breakeven</th><th>Delta</th><th>Theta/day</th><th>Chance profit</th><th>Days added</th><th></th>' +
+            (tm ? "<th>P/L at target</th>" : "") +
+            "</tr>";
+          list.forEach(function (r) {
+            h +=
+              '<tr><td style="text-align:left">' +
+              r.exp +
+              " " +
+              n(r.strike, r.strike % 1 ? 2 : 0) +
+              p.cp +
+              "</td><td>" +
+              esc(r.kind) +
+              "</td><td>" +
+              (r.net >= 0 ? "debit " : "credit ") +
+              usd(Math.abs(r.net)) +
+              "</td><td>$" +
+              n(r.new_be) +
+              "</td><td>" +
+              n(r.delta, 2) +
+              "</td><td>" +
+              usd(r.theta_day, 1) +
+              "</td><td>" +
+              n(r.pop * 100, 0) +
+              "%</td><td>" +
+              r.days_added +
+              '</td><td style="white-space:nowrap"><button type="button" class="today" data-tk="roll|' +
+              a.id +
+              "|" +
+              r.occ +
+              '">Ticket</button><button type="button" class="today" data-rt="' +
+              a.id +
+              "|" +
+              r.occ +
+              '">Timing</button></td>' +
+              (tm
+                ? '<td class="' +
+                  plc(r.pl_target) +
+                  '">' +
+                  usd(r.pl_target, 1) +
+                  "</td>"
+                : "") +
+              "</tr>";
+          });
+          h += "</table></div>";
+        }
+        h +=
+          "<h4>Payoff: total P/L vs stock price on " +
+          a.horizon +
+          (tm ? " (your target date)" : " (expiry of your contract)") +
+          "</h4>" +
+          payoff(a.chart);
+        return h + "</div>";
+      }
+      function drawAdv() {
+        setHTML(
+          $("advout"),
+          ADV.length
+            ? ADV.map(renderAdv).join("")
+            : '<div class="note">No positions yet. Add one above.</div>',
+        );
+        syncRt();
+      }
+      document.addEventListener("change", function (e) {
+        if (e.target.dataset.bdsel) {
+          S.bdSel[e.target.dataset.bdsel] = +e.target.value;
+          drawAdv();
+          return;
+        }
+        if (!e.target.dataset.rid) return;
+        S.rollf = S.rollf || {};
+        S.rollf[e.target.dataset.rid] = e.target.value;
+        drawAdv();
+      });
+
+      /* ---------------- best moves (position only) ---------------- */
+      S.rec = S.rec || {};
+      function recCard(a) {
+        var r = S.rec[a.id],
+          m = function (x) {
+            return '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>";
+          };
+        var h = '<div class="rec"><h4 style="margin-top:0">Best moves for this position</h4>';
+        if (!r || (!r.d && !r.error)) return h + '<div class="note">Working out the best moves from GME\'s own history...</div></div>';
+        if (r.error) return h + '<div class="err">' + esc(r.error) + "</div></div>";
+        var d = r.d;
+        h += '<div class="note">' + esc(d.vol.verdict) + " Implied vol " + n(d.vol.atm_iv * 100, 0) + "% vs realized " + n(d.vol.rv1y * 100, 0) + "% (1 year) and " + n(d.vol.rv20 * 100, 0) + "% (last 20 days).</div>";
+        h += '<ol class="rk">';
+        d.top.forEach(function (x) {
+          var tk = (x.kind === "roll" ? "recroll" : x.kind) + "|" + a.id + "|" + x.occ;
+          h += '<li class="' + x.kind + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + ' <button type="button" class="today" data-tk="' + tk + '">Ticket</button></li>';
+        });
+        h += "</ol>";
+        ["up", "flat", "down"].forEach(function (k) {
+          var v = d.views[k];
+          h += '<div class="note">If you think GME ' + v.name + (k === "up" ? " (more than " + n(d.move_ref.up_above * 100, 1) + "% in " + d.move_ref.days + " trading days)" : k === "down" ? " (more than " + n(-d.move_ref.down_below * 100, 1) + "% down)" : "") + ": best is <b>" + esc(v.label) + "</b>" + (v.kind === "sell" ? "" : ", exit around " + v.exit) + ", about " + m(v.ev) + ".</div>";
+        });
+        h += '<div class="tw"><table><tr><th style="text-align:left">Action</th><th>Exit around</th><th>Expected</th><th>Median</th><th>Chance of profit</th><th>Bad case (10th)</th><th>Good case (90th)</th><th>Market-implied</th><th></th></tr>';
+        d.actions.forEach(function (x) {
+          h += '<tr><td style="text-align:left">' + x.rank + ". " + esc(x.label) + "</td><td>" + (x.kind === "sell" ? "now" : x.best_exit) + "</td><td>" + m(x.ev) + "</td><td>" + m(x.median) + "</td><td>" + n(x.pop * 100, 0) + "%</td><td>" + m(x.p10) + "</td><td>" + m(x.p90) + "</td><td>" + m(x.mkt_ev) + '</td><td><button type="button" class="today" data-tk="' + (x.kind === "roll" ? "recroll" : x.kind) + "|" + a.id + "|" + x.occ + '">Ticket</button></td></tr>';
+        });
+        h += "</table></div>";
+        h += '<div class="note">' + d.n_paths.toLocaleString() + " simulated paths, 5-day block bootstrap of GME's last two years of daily moves (the past drift is removed, so only the size and shape of moves count). The exit day is picked on half the paths and the numbers come from the other half, so they are not flattered by hindsight. P/L and chance of profit count from what you paid, after all spreads and fees. Exit values: Black-Scholes at today's IV, minus the spread and $" + n(d.fee) + " per contract (assumption). Market-implied = the same trade priced by the options' own IV; a big gap between Expected and Market-implied means the edge is real moves versus implied vol, and it may not repeat. " + esc(d.caveat) + "</div></div>";
+        return h;
+      }
+
+      /* ---------------- P/L on every date at the target ---------------- */
+      S.bd = S.bd || {};
+      S.bdSel = S.bdSel || {};
+      function bdCard(a) {
+        var r = S.bd[a.id];
+        if (a.mode !== "target") return "";
+        var h = '<div class="rec"><h4 style="margin-top:0">P/L on every date at your target</h4>';
+        if (!r || (!r.d && !r.error)) return h + '<div class="note">Working out every date...</div></div>';
+        if (r.error) return h + '<div class="err">' + esc(r.error) + "</div></div>";
+        var d = r.d,
+          sel = Math.min(S.bdSel[a.id] == null ? 1 : S.bdSel[a.id], d.choices.length - 1),
+          m = function (x) {
+            return x == null ? "n/a" : '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>";
+          };
+        h += '<div class="pos"><b>Verdict.</b> ' + esc(d.verdict) + "</div>";
+        // line chart
+        var W = 640, H = 220, pl = 56, pb = 34, pt = 14, pr = 12, nd = d.dates.length, lo = 0, hi = 0;
+        d.choices.forEach(function (c) {
+          c.y.forEach(function (v) {
+            if (v != null) {
+              lo = Math.min(lo, v);
+              hi = Math.max(hi, v);
+            }
+          });
+        });
+        if (hi === lo) hi = lo + 1;
+        var X = function (i) {
+            return pl + (nd < 2 ? 0 : (i / (nd - 1)) * (W - pl - pr));
+          },
+          Y = function (v) {
+            return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+          },
+          sv = "";
+        sv += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#3a414c"/>';
+        sv += '<text x="' + (pl - 4) + '" y="' + (Y(hi) + 4) + '" fill="#8a93a0" font-size="10" text-anchor="end">' + usd(hi) + '</text><text x="' + (pl - 4) + '" y="' + (Y(lo) + 4) + '" fill="#8a93a0" font-size="10" text-anchor="end">' + usd(lo) + "</text>";
+        [[0, "#f0b429", "today"], [nd - 1, "#8a93a0", "expiry " + d.dates[nd - 1]]].concat(d.by_index != null ? [[d.by_index, "#ff8a65", "by " + d.dates[d.by_index]]] : []).forEach(function (v, k) {
+          sv += '<line x1="' + X(v[0]) + '" x2="' + X(v[0]) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="' + v[1] + '" stroke-dasharray="3 3"/><text x="' + (X(v[0]) + (v[0] === nd - 1 ? -3 : 3)) + '" y="' + (pt + 8 + k * 10) + '" fill="' + v[1] + '" font-size="9" text-anchor="' + (v[0] === nd - 1 ? "end" : "start") + '">' + v[2] + "</text>";
+        });
+        d.choices.forEach(function (c, j) {
+          var col = PCOL[j % PCOL.length], pts = [];
+          c.y.forEach(function (v, i) {
+            if (v != null) pts.push(X(i).toFixed(1) + "," + Y(v).toFixed(1));
+          });
+          sv += '<polyline fill="none" stroke="' + col + '" stroke-width="' + (j === sel ? 3 : 1.5) + '" points="' + pts.join(" ") + '"/>';
+          var bi = d.dates.indexOf(c.best_date);
+          sv += '<circle cx="' + X(bi).toFixed(1) + '" cy="' + Y(c.best_pl).toFixed(1) + '" r="4" fill="' + col + '" stroke="#0b0d10"><title>' + esc(c.label) + " best " + c.best_date + ": " + usd(c.best_pl, 1) + "</title></circle>";
+        });
+        [0, Math.floor((nd - 1) / 2), nd - 1].forEach(function (i, k) {
+          sv += '<text x="' + X(i) + '" y="' + (H - 16) + '" fill="#8a93a0" font-size="9" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + d.dates[i] + "</text>";
+        });
+        h += '<div class="lgd">' + lgd(d.choices.map(function (c, j) {
+          return ["sw", PCOL[j % PCOL.length], esc(c.label)];
+        }).concat([["ln", "#f0b429", "today"], ["ln", "#8a93a0", "expiry"], ["ln", "#ff8a65", "your by date"]])) + "<span>dot = best date for that choice</span></div>";
+        h += '<svg viewBox="0 0 ' + W + " " + H + '" class="pay" style="height:220px;max-width:700px">' + sv + "</svg>";
+        // table
+        h += '<div class="tw"><table><tr><th style="text-align:left">Choice</th><th>Best date</th><th>P/L on best date</th><th>P/L on your by date' + (d.by ? " (" + d.by + ")" : "") + "</th></tr>";
+        d.choices.forEach(function (c) {
+          h += '<tr><td style="text-align:left">' + esc(c.label) + "</td><td>" + (c.kind === "sell" ? "now" : c.best_date) + "</td><td>" + m(c.best_pl) + "</td><td>" + m(c.by_pl) + "</td></tr>";
+        });
+        h += "</table></div>";
+        // heatmap for the selected choice
+        var c = d.choices[sel], mx = 1;
+        c.matrix.forEach(function (row) {
+          row.forEach(function (v) {
+            if (v != null) mx = Math.max(mx, Math.abs(v));
+          });
+        });
+        var heat = function (v) {
+          if (v == null) return "";
+          var t = Math.min(1, Math.abs(v) / mx);
+          return "background:" + (v >= 0 ? "hsl(168," + Math.round(40 + 20 * t) + "%," + Math.round(14 + 24 * t) + "%)" : "hsl(1," + Math.round(40 + 25 * t) + "%," + Math.round(14 + 26 * t) + "%)");
+        };
+        h += '<div class="exps"><label class="fl">Matrix for <select data-bdsel="' + a.id + '">' + d.choices.map(function (x, j) {
+          return '<option value="' + j + '"' + (j === sel ? " selected" : "") + ">" + esc(x.label) + "</option>";
+        }).join("") + '</select></label><button type="button" class="today" data-bdtoday="1" title="Scroll back to the first date">Today</button></div>';
+        h += '<div class="lgd"><span>P/L: <span class="sw" style="background:hsl(1,65%,40%)"></span>loss ' + usd(-mx) + '<span class="gb" style="background:linear-gradient(90deg,hsl(1,65%,40%),hsl(0,0%,10%),hsl(168,60%,38%))"></span>gain ' + usd(mx) + '</span><span>blank = after this choice expires</span><span>outlined column = your by date</span></div>';
+        h += '<div class="tw grid" style="max-height:340px"><table><tr><th class="k">Stock price</th>';
+        d.dates.forEach(function (x, i) {
+          h += "<th" + (i === d.by_index ? ' style="outline:2px solid #ff8a65"' : "") + ">" + x.slice(5) + "</th>";
+        });
+        h += "</tr>";
+        c.matrix.forEach(function (row, ri) {
+          h += '<tr' + (d.steps[ri] === 0 ? ' class="atm"' : "") + '><td class="k">$' + n(d.prices[ri]) + (d.steps[ri] === 0 ? " (target)" : " (" + (d.steps[ri] > 0 ? "+" : "") + d.steps[ri] + "%)") + "</td>";
+          row.forEach(function (v, i) {
+            h += '<td style="' + heat(v) + (i === d.by_index ? ";outline:2px solid #ff8a65;outline-offset:-2px" : "") + '">' + (v == null ? "" : usd(v)) + "</td>";
+          });
+          h += "</tr>";
+        });
+        h += '</table></div><div class="note">Weekends and market holidays are skipped. Priced with Black-Scholes at today\'s IV, minus each contract\'s half spread to exit; no fees. Your by date and target stay as set in the position.</div></div>';
+        return h;
+      }
+      function loadBd() {
+        ADV.forEach(function (a) {
+          if (a.error || a.mode !== "target") return;
+          var r = S.bd[a.id];
+          if (r && (r.busy || Date.now() - r.t < 300000)) return;
+          S.bd[a.id] = { busy: true, t: r ? r.t : 0, d: r && r.d, error: r && r.error };
+          api("/api/bydate?id=" + encodeURIComponent(a.id)).then(function (d) {
+            S.bd[a.id] = d.error ? { error: d.error, t: Date.now() - 240000 } : { d: d, t: Date.now() };
+            drawAdv();
+          });
+        });
+      }
+      function loadRec() {
+        ADV.forEach(function (a) {
+          if (a.error) return;
+          var r = S.rec[a.id];
+          if (r && Date.now() - r.t < 600000) return;
+          if (r && r.busy) return;
+          S.rec[a.id] = { busy: true, t: r ? r.t : 0, d: r && r.d, error: r && r.error };
+          api("/api/recommend?id=" + encodeURIComponent(a.id)).then(function (d) {
+            S.rec[a.id] = d.error ? { error: d.error, t: Date.now() - 540000 } : { d: d, t: Date.now() };
+            drawAdv();
+          });
+        });
+      }
+      function loadAdv() {
+        return api("/api/advisor").then(function (d) {
+          if (d.error) {
+            $("perr").textContent = d.error;
+            return;
+          }
+          $("rfr").textContent = n(d.rate * 100, 1) + "%";
+          ADV = d.items;
+          fillPlanner();
+          drawAdv();
+          loadRec();
+          loadBd();
+        });
+      }
+      /* ---------------- peak-and-dip planner ---------------- */
+      function isoPlus(days) {
+        var d = new Date();
+        d.setDate(d.getDate() + days);
+        while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+        return (
+          d.getFullYear() +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0")
+        );
+      }
+      function fillPlanner() {
+        var calls = ADV.filter(function (a) {
+          return !a.error && a.pos.cp === "C";
+        });
+        var sel = $("plPos"),
+          cur = sel.value;
+        setHTML(
+          sel,
+          calls
+            .map(function (a) {
+              return (
+                '<option value="' +
+                a.id +
+                '">' +
+                esc(a.label) +
+                " x" +
+                a.pos.contracts +
+                "</option>"
+              );
+            })
+            .join(""),
+        );
+        if (cur) sel.value = cur;
+        if (calls.length && !$("plPeak").value) {
+          var sp = calls[0].spot;
+          $("plPeak").value = sp.toFixed(2);
+          $("plDip").value = (sp * 0.8).toFixed(2);
+          $("plReb").value = (sp * 1.1).toFixed(2);
+          $("plDipD").value = isoPlus(5);
+          $("plRebD").value = isoPlus(20);
+        }
+      }
+      var PLC = ["#4da3ff", "#26a69a", "#f0b429", "#b388ff", "#ef5350"];
+      function plChart(d) {
+        var W = Math.max(
+            300,
+            ($("plout").clientWidth ||
+              document.documentElement.clientWidth - 40) - 4,
+          ),
+          H = 240,
+          pl = 56,
+          pb = 34,
+          pt = 14,
+          pr = 14;
+        var lo = 0,
+          hi = 0;
+        d.paths.forEach(function (p) {
+          p.pl.forEach(function (v) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+          });
+        });
+        if (hi === lo) hi = lo + 1;
+        var X = function (i) {
+          return pl + (i / 2) * (W - pl - pr);
+        };
+        var Y = function (v) {
+          return pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
+        };
+        var s =
+          '<line x1="' +
+          pl +
+          '" x2="' +
+          (W - pr) +
+          '" y1="' +
+          Y(0) +
+          '" y2="' +
+          Y(0) +
+          '" stroke="#3a414c"/>';
+        s +=
+          '<text x="' +
+          (pl - 4) +
+          '" y="' +
+          (pt + 4) +
+          '" fill="#8a93a0" font-size="10" text-anchor="end">' +
+          usd(hi) +
+          "</text>";
+        s +=
+          '<text x="' +
+          (pl - 4) +
+          '" y="' +
+          (H - pb) +
+          '" fill="#8a93a0" font-size="10" text-anchor="end">' +
+          usd(lo) +
+          "</text>";
+        d.points.forEach(function (pt_, i) {
+          s +=
+            '<line x1="' +
+            X(i) +
+            '" x2="' +
+            X(i) +
+            '" y1="' +
+            pt +
+            '" y2="' +
+            (H - pb) +
+            '" stroke="#262b33"/>';
+          var anch = i === 0 ? "start" : i === 2 ? "end" : "middle";
+          s +=
+            '<text x="' +
+            X(i) +
+            '" y="' +
+            (H - 18) +
+            '" fill="#d8dde4" font-size="10" text-anchor="' +
+            anch +
+            '">' +
+            pt_.name +
+            " $" +
+            n(pt_.S) +
+            '</text><text x="' +
+            X(i) +
+            '" y="' +
+            (H - 6) +
+            '" fill="#8a93a0" font-size="9" text-anchor="' +
+            anch +
+            '">' +
+            pt_.date +
+            "</text>";
+        });
+        var lg = "";
+        d.paths.forEach(function (p, j) {
+          var c = PLC[j % PLC.length];
+          s +=
+            '<polyline fill="none" stroke="' +
+            c +
+            '" stroke-width="2" points="' +
+            p.pl
+              .map(function (v, i) {
+                return X(i).toFixed(1) + "," + Y(v).toFixed(1);
+              })
+              .join(" ") +
+            '"/>';
+          p.pl.forEach(function (v, i) {
+            s +=
+              '<circle cx="' +
+              X(i).toFixed(1) +
+              '" cy="' +
+              Y(v).toFixed(1) +
+              '" r="3" fill="' +
+              c +
+              '"><title>' +
+              esc(p.name) +
+              ": " +
+              usd(v, 1) +
+              "</title></circle>";
+          });
+          lg += lgd([["sw", c, p.rank + ". " + esc(p.name)]]);
+        });
+        return (
+          '<div class="lgd">' +
+          lg +
+          '</div><svg viewBox="0 0 ' +
+          W +
+          " " +
+          H +
+          '" class="pay" style="height:240px">' +
+          s +
+          "</svg>"
+        );
+      }
+      function flagTxt(p) {
+        var w =
+          p.wash === "none"
+            ? "none"
+            : p.wash === "likely"
+              ? "LIKELY (closed at a loss, same contract bought again within 30 days)"
+              : "possible (closed at a loss, similar contract bought within 30 days)";
+        return (
+          "Day trades: " +
+          p.day_trades +
+          (p.day_trades
+            ? " (4+ in 5 business days in a margin account under $25k = pattern day trader)"
+            : "") +
+          " | Wash sale: " +
+          w +
+          " | Cash account: " +
+          (p.gfv
+            ? "GOOD-FAITH VIOLATION RISK (sells a lot bought with unsettled T+1 proceeds)"
+            : "ok (proceeds settle T+1; none reused before settling)")
+        );
+      }
+      function plHow(d) {
+        var by = {};
+        d.paths.forEach(function (p) {
+          by[p.name] = p;
+        });
+        Array.prototype.forEach.call(
+          document.querySelectorAll(".plLive"),
+          function (el) {
+            var p = by[el.dataset.n];
+            setTxt(
+              el,
+              p
+                ? "Your last run: " + usd(p.final, 1) + " (rank " + p.rank + ")."
+                : "Your last run: no choice found for this path.",
+            );
+          },
+        );
+        var w = d.paths[0],
+          pk = d.points,
+          h =
+            "Scenario: " +
+            esc(d.label) +
+            " x" +
+            d.contracts +
+            ", cost " +
+            usd(d.basis) +
+            ". Peak $" +
+            n(pk[0].S) +
+            " on " +
+            pk[0].date +
+            ", dip $" +
+            n(pk[1].S) +
+            " on " +
+            pk[1].date +
+            ", rebound $" +
+            n(pk[2].S) +
+            " on " +
+            pk[2].date +
+            ".<br>The best path is <b>" +
+            esc(w.name) +
+            "</b>:<ol style=\"margin:3px 0;padding-left:18px\">";
+        w.steps.forEach(function (st) {
+          h +=
+            "<li>" +
+            st.date +
+            ": " +
+            esc(st.action) +
+            " " +
+            st.n +
+            " x " +
+            esc(st.contract) +
+            " at $" +
+            n(st.price) +
+            " = " +
+            (st.cash >= 0 ? "cash in " : "cash out ") +
+            usd(Math.abs(st.cash)) +
+            "</li>";
+        });
+        h +=
+          "</ol>Adding the cash in and out and subtracting your " +
+          usd(d.basis) +
+          " cost leaves <b>" +
+          usd(w.final, 1) +
+          "</b> at the rebound.";
+        var hd = by["Hold through"];
+        if (hd && hd !== w)
+          h +=
+            " Holding instead gives " +
+            usd(hd.final, 1) +
+            ", so this path is " +
+            usd(w.final - hd.final) +
+            " better.";
+        setHTML($("plEx"), h);
+      }
+      function renderPlan(d) {
+        plHow(d);
+        var h =
+          "<h4>Ranked by P/L at the rebound (" +
+          esc(d.label) +
+          " x" +
+          d.contracts +
+          ", cost " +
+          usd(d.basis) +
+          (d.iv_mult !== 1 ? ", IV x" + n(d.iv_mult, 2) : "") +
+          ')</h4><ol class="rk">';
+        d.paths.forEach(function (p) {
+          h +=
+            "<li><b>" +
+            esc(p.name) +
+            '</b> <span class="' +
+            plc(p.final) +
+            '">' +
+            usd(p.final, 1) +
+            "</span> - " +
+            esc(p.reason) +
+            "</li>";
+        });
+        h +=
+          '</ol><div class="note">' +
+          esc(d.caveat || "") +
+          "</div><h4>P/L if everything were closed at each point</h4>" +
+          plChart(d) +
+          "<h4>Steps and flags</h4>";
+        d.paths.forEach(function (p) {
+          h +=
+            '<div class="card" style="margin:6px 0"><div><b>' +
+            p.rank +
+            ". " +
+            esc(p.name) +
+            "</b> - final " +
+            usd(p.final, 1) +
+            '</div><div class="tw"><table><tr><th style="text-align:left">Date</th><th style="text-align:left">Action</th><th style="text-align:left">Contract</th><th>Qty</th><th>Price</th><th>Cash</th><th></th></tr>';
+          p.steps.forEach(function (s, si) {
+            h +=
+              '<tr><td style="text-align:left">' +
+              s.date +
+              '</td><td style="text-align:left">' +
+              esc(s.action) +
+              '</td><td style="text-align:left">' +
+              esc(s.contract) +
+              "</td><td>" +
+              s.n +
+              "</td><td>$" +
+              n(s.price) +
+              '</td><td class="' +
+              plc(s.cash) +
+              '">' +
+              usd(s.cash, 1) +
+              '</td><td><button type="button" class="today" data-tks="' +
+              (p.rank - 1) +
+              "|" +
+              si +
+              '">Ticket</button></td></tr>';
+          });
+          h +=
+            '</table></div><div class="note">' +
+            esc(flagTxt(p)) +
+            "</div></div>";
+        });
+        h +=
+          '<div class="note">Assumes you bought the call before today. Spreads held at today dollar size. Selling a call against yours needs spread approval at your broker. Tax and rule flags are warnings, not advice.</div>';
+        return h;
+      }
+      $("plform").onsubmit = function (e) {
+        e.preventDefault();
+        $("plerr").textContent = "";
+        var q =
+          "id=" +
+          encodeURIComponent($("plPos").value) +
+          "&peak=" +
+          $("plPeak").value +
+          "&dip=" +
+          $("plDip").value +
+          "&dip_date=" +
+          $("plDipD").value +
+          "&reb=" +
+          $("plReb").value +
+          "&reb_date=" +
+          $("plRebD").value +
+          "&ivchg=" +
+          ($("plIv").value || 0);
+        api("/api/planner?" + q)
+          .then(function (d) {
+            if (d.error) {
+              $("plerr").textContent = d.error;
+              S.plan = null;
+              setHTML($("plout"), "");
+              return;
+            }
+            S.plan = d;
+            setHTML($("plout"), renderPlan(d));
+          })
+          .then(sums);
+      };
+      $("posform").onsubmit = function (e) {
+        e.preventDefault();
+        $("perr").textContent = "";
+        apiFetch("/api/positions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sym: $("pSym").value,
+            cp: $("pCp").value,
+            strike: $("pK").value,
+            exp: $("pExp").value,
+            contracts: $("pN").value,
+            cost: $("pCost").value,
+            target: $("pT").value,
+            by: $("pBy").value,
+          }),
+        })
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (d) {
+            if (d.error) $("perr").textContent = d.error;
+            else loadAdv();
+          })
+          .catch(function () {
+            $("perr").textContent = "Server not reachable.";
+          });
+      };
+      function loadWatch() {
+        return api("/api/watch").then(function (d) {
+          if (d.error) {
+            $("werr").textContent = d.error;
+            return;
+          }
+          $("werr").textContent = "";
+          var h =
+            '<tr><th style="text-align:left">Contract</th><th>Mark</th><th>Chg</th><th>IV</th><th>Delta</th><th>OI</th><th>Vol</th><th></th></tr>';
+          if (!d.items.length)
+            h +=
+              '<tr><td colspan="8" class="mut" style="text-align:left">Nothing watched. Tap a star in the chain.</td></tr>';
+          d.items.forEach(function (w) {
+            if (w.error) {
+              h +=
+                '<tr><td style="text-align:left">' +
+                esc(w.label) +
+                '</td><td colspan="6" class="err" style="text-align:left">' +
+                esc(w.error) +
+                "</td>";
+            } else {
+              var cl = w.change >= 0 ? "up" : "dn";
+              h +=
+                '<tr><td style="text-align:left">' +
+                esc(w.label) +
+                "</td><td>" +
+                n(w.mark) +
+                '</td><td class="' +
+                cl +
+                '">' +
+                (w.change == null
+                  ? "n/a"
+                  : (w.change >= 0 ? "+" : "") + n(w.change)) +
+                "</td><td>" +
+                (w.iv ? n(w.iv * 100, 1) + "%" : "n/a") +
+                "</td><td>" +
+                n(w.delta, 2) +
+                "</td><td>" +
+                n(w.oi, 0) +
+                "</td><td>" +
+                n(w.vol, 0) +
+                "</td>";
+            }
+            h +=
+              '<td><span class="star on" data-rm="' +
+              w.occ +
+              '" title="Remove">✕</span></td></tr>';
+          });
+          S.nw = d.items.length;
+          setHTML($("watch"), h);
+        });
+      }
+      document.addEventListener("click", function (e) {
+        var bt = e.target.closest && e.target.closest("button");
+        if (bt && (bt.dataset.tk || bt.dataset.tks || bt.dataset.tkrt)) {
+          tkFromButton(bt);
+          return;
+        }
+        if (bt && bt.dataset.rt) {
+          var q = bt.dataset.rt.split("|");
+          $("rtBox").open = true;
+          syncRt();
+          $("rtPos").value = q[0];
+          syncRt();
+          $("rtTo").value = q[1];
+          runRt();
+          $("rtBox").scrollIntoView({ block: "start" });
+          return;
+        }
+        if (bt && bt.dataset.px != null && S.tk) {
+          S.tk.price = +bt.dataset.px;
+          renderTk();
+          return;
+        }
+        if (bt && bt.id === "tkCopy") {
+          var tx = S.tk.sum;
+          (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(
+            function () {
+              bt.textContent = "Copied";
+            },
+            function () {
+              var ta = document.createElement("textarea");
+              ta.value = tx;
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand("copy");
+                bt.textContent = "Copied";
+              } catch (er) {
+                bt.textContent = "Copy failed";
+              }
+              ta.remove();
+            },
+          );
+          return;
+        }
+        var b = e.target.closest && e.target.closest("button.today");
+        if (b) {
+          e.preventDefault();
+          var k = (b.dataset.today || "").split(":");
+          if (b.dataset.bdtoday) {
+            var bw = b.closest(".exps").nextElementSibling;
+            while (bw && !bw.classList.contains("tw")) bw = bw.nextElementSibling;
+            if (bw) bw.scrollLeft = 0;
+          } else if (b.id === "gToday") {
+            var gw = $("grid").parentNode;
+            gw.scrollLeft = 0;
+            gw.scrollTop = 0;
+          } else if (k[0] === "date") {
+            $(k[1]).value = localToday();
+          } else if (k[0] === "expin" && OD) {
+            $(k[1]).value = nearestExp(OD.exps);
+          } else if (k[0] === "exp" && OD) {
+            S.exp = nearestExp(OD.exps);
+            loadOptions();
+          } else if (b.dataset.rtoday) {
+            var ag = ADV.filter(function (x) {
+              return x.id === b.dataset.rtoday;
+            })[0];
+            if (ag && (ag.roll_all || ag.rolls)) {
+              var ds = [];
+              (ag.roll_all || ag.rolls).forEach(function (r) {
+                if (ds.indexOf(r.exp) < 0) ds.push(r.exp);
+              });
+              S.rollf = S.rollf || {};
+              S.rollf[ag.id] = nearestExp(ds);
+              drawAdv();
+            }
+          }
+          return;
+        }
+        var t = e.target;
+        if (t.dataset && t.dataset.ge) {
+          // grid cell: open that expiration in the chain, jump to the strike, fill the position form
+          var gk = t.dataset.gk;
+          S.exp = t.dataset.ge;
+          $("pExp").value = t.dataset.ge;
+          $("pK").value = gk;
+          $("pCp").value = S.gside;
+          if (SEC.chain.box.classList.contains("shut")) setSec("chain", false);
+          loadOptions().then(function () {
+            var row = document.getElementById(
+              "k" + String(gk).replace(".", "_"),
+            );
+            if (!row) return;
+            row.closest(".panel").scrollIntoView({ behavior: "smooth" });
+            var box = row.closest(".tw");
+            box.scrollTop =
+              row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2;
+            row.classList.add("flash");
+            setTimeout(function () {
+              row.classList.remove("flash");
+            }, 1500);
+          });
+          return;
+        }
+        if (t.dataset && t.dataset.occ) {
+          var on = watching[t.dataset.occ];
+          (on
+            ? apiFetch("/api/watch?occ=" + encodeURIComponent(t.dataset.occ), {
+                method: "DELETE",
+              })
+            : apiFetch("/api/watch", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ occ: t.dataset.occ }),
+              })
+          ).then(function () {
+            return Promise.all([loadOptions(), loadWatch()]);
+          });
+        } else if (t.dataset && t.dataset.pid) {
+          apiFetch("/api/positions?id=" + encodeURIComponent(t.dataset.pid), {
+            method: "DELETE",
+          }).then(loadAdv);
+        } else if (t.dataset && t.dataset.k && t.classList.contains("hit")) {
+          var tr = document.getElementById(
+            "k" + String(t.dataset.k).replace(".", "_"),
+          );
+          if (tr) {
+            var box = tr.closest(".tw");
+            box.scrollTop =
+              tr.offsetTop - box.clientHeight / 2 + tr.offsetHeight / 2;
+            tr.classList.add("flash");
+            setTimeout(function () {
+              tr.classList.remove("flash");
+            }, 1500);
+          }
+        } else if (t.dataset && t.dataset.rm) {
+          apiFetch("/api/watch?occ=" + encodeURIComponent(t.dataset.rm), {
+            method: "DELETE",
+          }).then(function () {
+            return Promise.all([loadOptions(), loadWatch()]);
+          });
+        }
+      });
+      // reflow the SVG charts live when the browser window (or any panel) changes size.
+      // Window resize + ResizeObserver on <main> + tab shown again (width may have been 0 while hidden).
+      var rsz = null,
+        lastW = 0;
+      function refit() {
+        clearTimeout(rsz);
+        rsz = setTimeout(function () {
+          lastW = document.documentElement.clientWidth;
+          if (S.tab !== "O" || !OD) return;
+          renderOptions();
+          drawAdv();
+          if (S.plan) setHTML($("plout"), renderPlan(S.plan));
+        }, 120);
+      }
+      window.addEventListener("resize", refit);
+      window.addEventListener("pageshow", refit);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) refit();
+      });
+      if (window.ResizeObserver)
+        new ResizeObserver(function () {
+          if (document.documentElement.clientWidth !== lastW) refit();
+        }).observe(document.querySelector("main"));
+      $("expsel").onchange = function () {
+        S.exp = this.value;
+        loadOptions();
+      };
+      $("fN").oninput = renderOptions;
+      $("fV").oninput = renderOptions;
+
+      /* ---------------- control ---------------- */
+      function refresh() {
+        if (S.tab === "Q") return Promise.all([loadQuote(), loadBars()]);
+        return Promise.all([
+          loadOptions(),
+          loadWatch(),
+          loadQuote(),
+          loadAdv(),
+          loadOChart(),
+        ]);
+      }
+      function schedule() {
+        clearTimeout(S.timer);
+        S.timer = setTimeout(
+          function () {
+            refresh().then(schedule, schedule);
+          },
+          S.state === "regular" ? 15000 : 60000,
+        );
+      }
+      function setTab(t) {
+        S.tab = t;
+        $("vQ").classList.toggle("hide", t !== "Q");
+        $("vO").classList.toggle("hide", t !== "O");
+        $("tabQ").className = t === "Q" ? "on" : "";
+        $("tabO").className = t === "O" ? "on" : "";
+        if (t === "Q") {
+          buildChart();
+          S.fit = true;
+        } else buildOChart();
+        refresh().then(schedule, schedule);
+      }
+      $("tabQ").onclick = function () {
+        setTab("Q");
+      };
+      $("tabO").onclick = function () {
+        setTab("O");
+      };
+      $("symform").onsubmit = function (e) {
+        e.preventDefault();
+        S.sym = $("sym").value.trim().toUpperCase() || "GME";
+        S.exp = "";
+        S.fit = true;
+        setHTML($("stats"), "");
+        $("finra").textContent = "loading";
+        if (S.tab === "Q") {
+          buildChart();
+          loadFinra();
+        } else buildOChart();
+        $("pSym").value = S.sym;
+        refresh().then(schedule, schedule);
+      };
+
+
+      /* ---------------- roll timing ---------------- */
+      function advOf(id) {
+        return ADV.filter(function (x) {
+          return x.id === id && !x.error;
+        })[0];
+      }
+      function rollOf(a, occ) {
+        return (a.roll_all || a.rolls || []).filter(function (r) {
+          return r.occ === occ;
+        })[0];
+      }
+      function syncRt() {
+        var ps = $("rtPos"),
+          to = $("rtTo"),
+          pv = ps.value,
+          tv = to.value,
+          ok = ADV.filter(function (x) {
+            return !x.error;
+          });
+        var ph = ok
+          .map(function (x) {
+            return '<option value="' + x.id + '">' + esc(x.label) + "</option>";
+          })
+          .join("");
+        if (ps.dataset.h !== ph) {
+          ps.innerHTML = ph;
+          ps.dataset.h = ph;
+          if (pv) ps.value = pv;
+        }
+        var a = advOf(ps.value) || ok[0],
+          th = a
+            ? (a.roll_all || a.rolls || [])
+                .map(function (r) {
+                  return (
+                    '<option value="' + r.occ + '">' + r.exp + " " + n(r.strike, r.strike % 1 ? 2 : 0) + a.pos.cp + "</option>"
+                  );
+                })
+                .join("")
+            : "";
+        if (to.dataset.h !== th) {
+          to.innerHTML = th;
+          to.dataset.h = th;
+          if (tv) to.value = tv;
+        }
+      }
+      $("rtPos").onchange = syncRt;
+      var RT = null;
+      function runRt() {
+        var a = advOf($("rtPos").value),
+          occ = $("rtTo").value;
+        if (!a || !occ) {
+          $("rtErr").textContent = "Pick a position and a roll target.";
+          return;
+        }
+        $("rtErr").textContent = "";
+        var mult = parseFloat($("rtMult").value) || 1.5;
+        api("/api/rolltiming?id=" + encodeURIComponent(a.id) + "&occ=" + occ + "&mult=" + mult).then(function (d) {
+          if (d.error) {
+            $("rtErr").textContent = d.error;
+            return;
+          }
+          RT = { d: d, a: a, occ: occ, w: null };
+          renderRt();
+          api("/api/daytiming?id=" + encodeURIComponent(a.id) + "&mult=" + mult).then(function (w) {
+            if (RT && RT.a === a) {
+              RT.w = w;
+              renderRt();
+            }
+          });
+        });
+      }
+      function renderRt() {
+        var d = RT.d,
+          a = RT.a,
+          st = d.gap_stats,
+          pc = function (x) {
+            return n(x * 100, 1) + "%";
+          },
+          cl = function (x) {
+            return '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>";
+          };
+        setTxt($("rtSum"), d.verdict[0].split(" (")[0] + ".");
+        var h =
+          '<div class="tw"><table><tr><th style="text-align:left"></th><th>A: roll now, both legs</th><th>B: sell before close, buy after open</th></tr>' +
+          '<tr><td style="text-align:left">Close ' + esc(d.pos_label) + ' at the bid</td><td>$' + n(d.plan_a.close_bid) + "</td><td>$" + n(d.plan_b.close_bid) + " (before the close)</td></tr>" +
+          '<tr><td style="text-align:left">Open ' + esc(d.new_label) + "</td><td>at today's ask $" + n(d.plan_a.open_ask) + "</td><td>at the next open (spread x" + n(d.mult, 1) + ")</td></tr>" +
+          '<tr><td style="text-align:left">Spread cost</td><td>' + usd(d.plan_a.spread) + "</td><td>" + usd(d.plan_b.spread) + "</td></tr>" +
+          '<tr><td style="text-align:left">Overnight</td><td>fully exposed to the new contract</td><td>flat in cash</td></tr>' +
+          '<tr><td style="text-align:left">Overnight decay (' + d.nights + ' night' + (d.nights > 1 ? "s" : "") + ")</td><td>you pay " + usd(d.decay_avoided) + "</td><td>you avoid it</td></tr></table></div>" +
+          '<div class="note">Extra spread of plan B: <b>' + usd(d.extra_spread) + "</b>. Average gain plan B misses per night: <b>" + usd(d.avg_missed) +
+          "</b>. Average loss plan B avoids per night: <b>" + usd(d.avg_avoided) + "</b>.</div>" +
+          '<h4>Overnight gaps, last year (' + st.days + " days, next open vs prior close)</h4>" +
+          '<div class="note">Average size ' + pc(st.mean_abs) + ". Gap above 3% on " + st.over3 + " days (" + pc(st.over3 / st.days) + "), above 5% on " + st.over5 + " days (" + pc(st.over5 / st.days) +
+          "). Best 5%: " + pc(st.best5) + " or more. Worst 5%: " + pc(st.worst5) + " or worse.</div>" +
+          '<div class="tw"><table><tr><th style="text-align:left">Gap</th><th>Stock move</th><th>New contract ($, ' + d.contracts + " contract" + (d.contracts > 1 ? "s" : "") + ")</th><th>Plan B</th></tr>";
+        d.gap_usd.forEach(function (g) {
+          h += '<tr><td style="text-align:left">' + g.label + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td><td>" + (g.usd >= 0 ? "misses " + usd(g.usd) : "avoids " + usd(-g.usd)) + "</td></tr>";
+        });
+        h += "</table></div>";
+        h += '<div class="pos"><b>Verdict.</b> ' + esc(d.verdict[0]) + " " + esc(d.verdict[1]) + "</div>";
+        d.flags.forEach(function (f) {
+          h += '<div class="err">' + esc(f) + "</div>";
+        });
+        h +=
+          '<div class="note">Plan B is not a day trade (sell today, buy on a later day). Cash account T+1: sale proceeds settle the next business day. Buying at the open with unsettled funds and selling before they settle is a good-faith violation risk. Average and percentile dollars reprice the new contract with Black-Scholes at the gapped price, same IV and time.</div>' +
+          '<div><button type="button" class="today" data-tkrt="A">Ticket: plan A (roll now)</button><button type="button" class="today" data-tkrt="B1">Ticket: plan B sell leg</button><button type="button" class="today" data-tkrt="B2">Ticket: plan B buy leg</button></div>';
+        h += renderWk(RT.w);
+        setHTML($("rtOut"), h);
+      }
+      function wdChart(rows) {
+        var W = 520,
+          H = 190,
+          pl = 40,
+          pb = 22,
+          pt = 16,
+          mx = 0.001;
+        rows.forEach(function (r) {
+          mx = Math.max(mx, Math.abs(r.mean_ret), Math.abs(r.mean_gap));
+        });
+        var y0 = pt + (H - pt - pb) / 2,
+          sc = (H - pt - pb) / 2 / mx,
+          bw = (W - pl - 8) / rows.length,
+          s = "";
+        s += '<line x1="' + pl + '" x2="' + W + '" y1="' + y0 + '" y2="' + y0 + '" stroke="#3a414c"/>';
+        s += '<text x="' + (pl - 4) + '" y="' + (pt + 4) + '" fill="#8a93a0" font-size="9" text-anchor="end">+' + n(mx * 100, 1) + '%</text>';
+        s += '<text x="' + (pl - 4) + '" y="' + (H - pb) + '" fill="#8a93a0" font-size="9" text-anchor="end">-' + n(mx * 100, 1) + '%</text>';
+        rows.forEach(function (r, i) {
+          var x = pl + i * bw;
+          [
+            [r.mean_ret, "#4da3ff", 0.1],
+            [r.mean_gap, "#f0b429", 0.52],
+          ].forEach(function (b) {
+            var h = Math.abs(b[0]) * sc,
+              y = b[0] >= 0 ? y0 - h : y0;
+            s += '<rect x="' + (x + bw * b[2]).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.36).toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) + '" fill="' + b[1] + '"><title>' + r.wd + ": " + n(b[0] * 100, 2) + "%</title></rect>";
+            s += '<text x="' + (x + bw * (b[2] + 0.18)).toFixed(1) + '" y="' + (b[0] >= 0 ? y - 2 : y + h + 9).toFixed(1) + '" fill="#d8dde4" font-size="8" text-anchor="middle">' + n(b[0] * 100, 2) + "</text>";
+          });
+          s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" fill="#8a93a0" font-size="10" text-anchor="middle">' + r.wd + "</text>";
+        });
+        return '<svg viewBox="0 0 ' + W + " " + H + '" class="pay" style="height:190px;max-width:560px">' + s + "</svg>";
+      }
+      function renderWk(w) {
+        if (!w) return '<div class="note">Loading weekend and day-of-week stats...</div>';
+        if (w.error) return '<div class="err">' + esc(w.error) + "</div>";
+        var st = w.stats,
+          wd = w.weekdays,
+          pc = function (x) {
+            return n(x * 100, 2) + "%";
+          },
+          cl = function (x) {
+            return '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>";
+          },
+          sig = function (p) {
+            return p < 0.05 ? "p = " + n(p, 3) + ": bigger than random noise" : "p = " + n(p, 2) + ": not clearly more than random noise";
+          };
+        var h =
+          "<h4>Weekend: hold through, or sell Friday and rebuy Monday (" + esc(w.pos_label) + ", " + w.friday + " to " + w.monday + ")</h4>" +
+          '<div class="tw"><table><tr><th style="text-align:left"></th><th>Hold through the weekend</th><th>Sell Friday before the close, rebuy Monday after the open</th></tr>' +
+          '<tr><td style="text-align:left">Time decay over ' + w.days + " calendar days</td><td>you pay " + usd(w.decay) + "</td><td>you avoid it (if Monday's price has not already priced it in)</td></tr>" +
+          '<tr><td style="text-align:left">Spread cost</td><td>none extra</td><td>' + usd(w.spread) + " (sell at the bid, rebuy at the ask x" + n(w.mult, 1) + ")</td></tr>" +
+          '<tr><td style="text-align:left">Monday gap</td><td>you take it</td><td>you miss gains, you dodge losses</td></tr></table></div>' +
+          '<div class="note">Friday close to Monday open, ' + st.n + " weekends: average size " + pc(st.mean_abs) + ", average direction " + pc(st.mean) + ", above 3% on " + st.over3 + ", above 5% on " + st.over5 +
+          ". Average gain plan B misses: <b>" + usd(w.avg_missed) + "</b>. Average loss it avoids: <b>" + usd(w.avg_avoided) + "</b>.</div>" +
+          '<div class="tw"><table><tr><th style="text-align:left">Weekend</th><th>Monday gap</th><th>' + esc(w.pos_label) + " ($, " + w.contracts + ' contract' + (w.contracts > 1 ? "s" : "") + ")</th></tr>";
+        w.gap_usd.forEach(function (g) {
+          h += '<tr><td style="text-align:left">' + g.label + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td></tr>";
+        });
+        h += "</table></div>";
+        h += '<div class="pos"><b>Weekend verdict.</b> ' + esc(w.verdict) + "</div>";
+        w.flags.forEach(function (f) {
+          h += '<div class="' + (/^Holiday/.test(f) ? "err" : "note") + '">' + esc(f) + "</div>";
+        });
+        h += '<div><button type="button" class="today" data-tkrt="W1">Ticket: Friday sell leg</button><button type="button" class="today" data-tkrt="W2">Ticket: Monday buy leg</button></div>';
+        h += "<h4>Day of week, last two years (" + wd.first + " to " + wd.last + ", " + wd.days + " days)</h4>";
+        h += '<div class="note"><b>Past patterns; small sample; not predictive.</b> Each weekday has about ' + Math.round(wd.days / 5) + " days.</div>";
+        h += '<div class="lgd">' + lgd([["sw", "#4da3ff", "average daily return"], ["sw", "#f0b429", "average overnight gap after that weekday's close"]]) + "</div>" + wdChart(wd.rows);
+        h += '<div class="tw"><table><tr><th style="text-align:left">Weekday</th><th>Days</th><th>Avg return</th><th>Median return</th><th>Up days</th><th>Avg abs move</th><th>Avg night gap after</th><th>Avg volume</th></tr>';
+        wd.rows.forEach(function (r) {
+          h +=
+            '<tr><td style="text-align:left">' + r.wd + "</td><td>" + r.n + '</td><td class="' + plc(r.mean_ret) + '">' + pc(r.mean_ret) + '</td><td class="' + plc(r.median_ret) + '">' + pc(r.median_ret) + "</td><td>" + n(r.up_share * 100, 0) + "%</td><td>" + pc(r.mean_abs) +
+            '</td><td class="' + plc(r.mean_gap) + '">' + pc(r.mean_gap) + "</td><td>" + big(r.mean_vol) + "</td></tr>";
+        });
+        h += "</table></div>";
+        h += '<div class="note">Is the gap between weekdays bigger than random noise? Daily return: ' + sig(wd.p_ret) + ". Overnight gap: " + sig(wd.p_gap) + ". (Shuffle test on the spread between the best and worst weekday average.)</div>";
+        return h;
+      }
+      $("rtForm").onsubmit = function (e) {
+        e.preventDefault();
+        runRt();
+      };
+
+      /* ---------------- order ticket (a filled-in form; never sends anything) ---------------- */
+      var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      var TIF = {
+        DAY: ["Day", "Expires at 3:00 PM CT today. Use it for most orders: nothing is left working overnight."],
+        GTC: ["Good 'til Canceled (GTC)", "Works until it fills or you cancel it. Brokers cap how long; check Fidelity's GTC limit. Use it for a target price you can wait for."],
+        FOK: ["Fill or Kill (FOK)", "All of it right now, or nothing. Use it when a partial fill would leave you in a bad spot."],
+        IOC: ["Immediate or Cancel (IOC)", "Fills what it can right now and cancels the rest. Use it to take what is there without waiting."],
+      };
+      var COND = {
+        none: "None",
+        OTO: "OTO (one triggers other): the first order fills, then it sends the second. Example: buy to open a call, then sell it at a target price.",
+        OCO: "OCO (one cancels other): two orders work together; when one fills the other cancels. Example: a limit sell at your target plus a stop loss below.",
+        OTOCO: "OTOCO (one triggers an OCO pair): the first order fills, then it sends a target and a stop together. Example: buy the call, then set a profit target and a stop loss.",
+      };
+      function fmtLeg(l) {
+        var d = l.exp.split("-");
+        return l.act.toUpperCase() + " " + l.qty + " " + l.sym + " " + MON[+d[1] - 1] + " " + +d[2] + " " + d[0] + " " + n(l.strike, l.strike % 1 ? 2 : 0) + " " + (l.cp === "C" ? "Call" : "Put");
+      }
+      /* ROLL OUT = later expiry, ROLL IN = earlier; UP / DOWN = strike change. legs[0] is the closing leg. */
+      function rollKind(ls) {
+        var a = ls[0], b = ls[1], w = [];
+        if (b.exp > a.exp) w.push("OUT");
+        else if (b.exp < a.exp) w.push("IN");
+        if (b.strike > a.strike) w.push("UP");
+        else if (b.strike < a.strike) w.push("DOWN");
+        return "ROLL" + (w.length ? " " + w.join(" AND ") : "");
+      }
+      function r2(x) {
+        return Math.round(x * 100) / 100;
+      }
+      /* t = {acct, sym, qty, legs:[{act, exp, strike, cp, bid, ask}], otype, price, tif, aon, cond, fee, trail, trailU, stop, loss, note} */
+      function openTicket(t) {
+        S.tk = Object.assign({ acct: (S.tk && S.tk.acct) || "", fee: (S.tk && S.tk.fee) || 0.65, tif: "DAY", aon: false, cond: "none", trail: 0.1, trailU: "$", stop: 0 }, t);
+        var k = S.tk;
+        k.multi = k.legs.length > 1;
+        var ms = tkMarks(k);
+        k.price = k.price != null ? k.price : r2(ms.mid);
+        $("tkBox").open = true;
+        renderTk();
+        $("tkBox").scrollIntoView({ block: "start" });
+      }
+      /* net mid / bid-side / ask-side price per share. Single leg: the leg. Roll: debit positive. */
+      function tkMarks(k) {
+        var sg = function (l) {
+          return /^Buy/.test(l.act) ? 1 : -1;
+        };
+        var mid = 0, easy = 0, hard = 0, spr = 0;
+        k.legs.forEach(function (l) {
+          var m = (l.bid + l.ask) / 2;
+          mid += sg(l) * m;
+          easy += sg(l) * (sg(l) > 0 ? l.ask : l.bid);
+          spr += l.ask - l.bid;
+        });
+        // buying side pays more; selling side gets less. aggressive = you cross the spread; patient = you ask for a quarter spread better than mid
+        var buy = k.multi ? mid >= 0 : sg(k.legs[0]) > 0;
+        mid = Math.abs(mid);
+        return { mid: mid, aggressive: Math.abs(easy), patient: Math.max(0, buy ? mid - 0.25 * spr : mid + 0.25 * spr), spr: spr, buy: buy };
+      }
+      function renderTk() {
+        var k = S.tk,
+          ms = tkMarks(k),
+          opts = function (arr, cur) {
+            return arr
+              .map(function (o) {
+                return "<option" + (o === cur ? " selected" : "") + ">" + o + "</option>";
+              })
+              .join("");
+          };
+        var types = k.multi ? ["Net Debit", "Net Credit", "Even"] : ["Market", "Limit", "Stop Loss", "Stop Limit", "Trailing Stop"];
+        var h =
+          '<div class="posform">' +
+          '<label>Account (label only, no numbers)<input data-f="acct" value="' + esc(k.acct) + '" style="text-transform:none" /></label>' +
+          "<label>Symbol<input data-f=\"sym\" value=\"" + esc(k.sym) + "\" /></label>" +
+          "<label>Quantity<input data-f=\"qty\" type=\"number\" min=\"1\" step=\"1\" value=\"" + k.qty + "\" /></label>" +
+          "<label>Order type<select data-f=\"otype\">" + opts(types, k.otype) + "</select></label>";
+        if (k.otype === "Trailing Stop")
+          h += '<label>Trail amount<input data-f="trail" type="number" step="0.01" min="0" value="' + k.trail + '" /></label><label>Trail unit<select data-f="trailU">' + opts(["$", "%"], k.trailU) + "</select></label>";
+        if (k.otype === "Stop Loss" || k.otype === "Stop Limit")
+          h += '<label>Stop price<input data-f="stop" type="number" step="0.01" min="0" value="' + k.stop + '" /></label>';
+        h += "</div>";
+        h += '<div class="tw"><table><tr><th style="text-align:left">Action</th><th style="text-align:left">Contract</th><th>Bid</th><th>Ask</th></tr>';
+        k.legs.forEach(function (l, i) {
+          h +=
+            '<tr><td style="text-align:left"><select data-leg="' + i + '">' + opts(["Buy to Open", "Sell to Close", "Sell to Open", "Buy to Close"], l.act) + "</select></td>" +
+            '<td style="text-align:left">' + esc(fmtLeg(Object.assign({}, l, { qty: k.qty, sym: k.sym })).replace(/^[A-Z ]+? \d+ /, "")) + "</td><td>$" + n(l.bid) + "</td><td>$" + n(l.ask) + "</td></tr>";
+        });
+        h += "</table></div>";
+        h += '<div class="note">Strategy: ' + (k.multi ? rollKind(k.legs).toLowerCase() + " (" + (k.legs[1].exp < k.legs[0].exp ? "to an earlier expiry" : k.legs[1].exp > k.legs[0].exp ? "to a later expiry" : "same expiry") + "), a 2-leg order (Sell to Close + Buy to Open)" : "single leg") + ".</div>";
+        if (k.otype === "Limit" || k.otype === "Stop Limit" || k.multi) {
+          var side = ms.buy ? "pay" : "get";
+          h +=
+            '<div class="posform"><label>' + (k.multi ? "Net limit price per share" : "Limit price") + '<input data-f="price" type="number" step="0.01" min="0" value="' + k.price + '" /></label>' +
+            '<button type="button" class="today" data-px="' + r2(ms.mid) + '">Mid ' + n(r2(ms.mid)) + "</button>" +
+            '<button type="button" class="today" data-px="' + r2(ms.patient) + '">Patient ' + n(r2(ms.patient)) + "</button>" +
+            '<button type="button" class="today" data-px="' + r2(ms.aggressive) + '">Aggressive ' + n(r2(ms.aggressive)) + "</button></div>" +
+            '<div class="note">Mid is the halfway price. Patient asks for a quarter of the spread better than mid: you ' + side + " about " + usd(ms.spr * 0.25 * 100 * k.qty) +
+            " better in total, but it may not fill. Aggressive crosses the spread (bid when selling, ask when buying): it likely fills, and you give up about " + usd(ms.spr * 0.5 * 100 * k.qty) + " versus mid.</div>";
+        }
+        h +=
+          '<div class="posform"><label>Time in force<select data-f="tif">' +
+          Object.keys(TIF).map(function (x) {
+            return '<option value="' + x + '"' + (x === k.tif ? " selected" : "") + ">" + TIF[x][0] + "</option>";
+          }).join("") +
+          '</select></label><label style="flex-direction:row;gap:6px;align-items:center"><input data-f="aon" type="checkbox" style="width:auto"' + (k.aon ? " checked" : "") + " /> All or None (AON)</label>" +
+          '<label>Conditional order<select data-f="cond">' +
+          Object.keys(COND).map(function (x) {
+            return '<option value="' + x + '"' + (x === k.cond ? " selected" : "") + ">" + (x === "none" ? "None" : x) + "</option>";
+          }).join("") +
+          '</select></label><label>Fee per contract (assumption, edit it)<input data-f="fee" type="number" step="0.01" min="0" value="' + k.fee + '" /></label></div>';
+        h += '<div class="note"><b>' + TIF[k.tif][0] + ":</b> " + TIF[k.tif][1] + "</div>";
+        h += '<div class="note"><b>All or None (AON):</b> the whole quantity or nothing, but it does not have to fill immediately. It can sit unfilled on thin contracts.</div>';
+        if (k.cond !== "none") h += '<div class="note">' + COND[k.cond] + " Fidelity monitors conditional and trailing-stop orders only during the regular session, and a Day trailing stop may never trigger.</div>";
+        else h += '<div class="note">Conditional orders (Fidelity: OTO, OCO, OTOCO) link orders together. Pick one above to read what it does.</div>';
+        h += '<div id="tkOut"></div>';
+        setHTML($("tkBody"), h);
+        tkOut();
+      }
+      function tkOut() {
+        var k = S.tk,
+          ms = tkMarks(k),
+          fl = k.otype === "Limit" || k.otype === "Stop Limit" || k.multi,
+          px = fl ? +k.price : null;
+        var ord = k.multi ? k.otype.toUpperCase() + " LIMIT $" + n(k.price) : k.otype === "Market" ? "MARKET" : k.otype === "Limit" ? "LIMIT $" + n(k.price) :
+          k.otype === "Stop Loss" ? "STOP $" + n(k.stop) : k.otype === "Stop Limit" ? "STOP $" + n(k.stop) + " LIMIT $" + n(k.price) : "TRAILING STOP " + (k.trailU === "$" ? "$" + n(k.trail) : n(k.trail) + "%");
+        var legs = k.legs.map(function (l) {
+          return fmtLeg(Object.assign({}, l, { qty: k.qty, sym: k.sym }));
+        });
+        var sum = (k.multi ? rollKind(k.legs) + ": " + legs.join(" / ") : legs[0]) + ", " + ord + ", " + (TIF[k.tif][0].replace(/ \(.*\)/, "").replace("Good 'til Canceled", "GTC").replace("Fill or Kill", "FOK").replace("Immediate or Cancel", "IOC").toUpperCase()) + (k.aon ? ", AON" : "");
+        k.sum = sum;
+        var per = px != null ? px : ms.mid;
+        if (k.multi) per = k.otype === "Net Credit" ? -per : k.otype === "Even" ? 0 : per;
+        var fee = k.fee * k.qty * k.legs.length, gross = per * 100 * k.qty;
+        var est;
+        if (k.multi) est = per >= 0 ? "Estimated net cost: " + usd(gross + fee) + " (debit " + usd(gross) + " + fees " + usd(fee) + ")" : "Estimated net proceeds: " + usd(-gross - fee) + " (credit " + usd(-gross) + " - fees " + usd(fee) + ")";
+        else if (ms.buy) est = "Estimated cost: " + usd(gross + fee) + " (" + usd(gross) + " + fees " + usd(fee) + ")";
+        else est = "Estimated proceeds: " + usd(gross - fee) + " (" + usd(gross) + " - fees " + usd(fee) + ")";
+        if (px == null) est += " (at the mid; a market order fills at the bid or ask, not the mid)";
+        var w = [];
+        if (k.loss) w.push("Wash sale: selling at a loss and buying a substantially identical contract within 30 days delays the loss for taxes. Ask a tax pro.");
+        w.push("Cash account T+1: sale proceeds settle the next business day. Buying with unsettled funds and then selling before they settle is a good-faith violation risk.");
+        w.push("Day trade: opening and closing the same contract on the same day counts as a day trade. Four or more in 5 business days in a margin account under $25k makes you a pattern day trader.");
+        if (k.otype === "Market") w.push("Market orders at the open fill at the widest spreads. Use a limit order.");
+        if (k.aon) w.push("AON can sit unfilled on thin contracts.");
+        if (k.tif === "GTC") w.push("Check Fidelity's GTC limit; the order may expire sooner than you expect.");
+        if (k.otype === "Trailing Stop" && k.tif === "DAY") w.push("A Day trailing stop may never trigger. Fidelity monitors trailing stops only during the regular session.");
+        w.push("Options trade only 8:30 AM to 3:00 PM CT. Orders entered after hours wait for the next session. Extended hours (6:00 to 8:28 AM CT, 3:00 to 7:00 PM CT) are stock only and do not fill options.");
+        if (k.note) w.push(k.note);
+        var h =
+          '<div class="pos"><b id="tkSumTxt">' + esc(sum) + '</b> <button type="button" class="today" id="tkCopy">Copy</button></div>' +
+          '<div class="note"><b>' + est + '</b>. Fee: $' + n(k.fee) + " per contract is an assumption you can edit.</div>";
+        w.forEach(function (x) {
+          h += '<div class="note">' + esc(x) + "</div>";
+        });
+        h += '<div class="note"><b>Check every field on Fidelity\'s ticket before you submit. This tool does not place trades.</b></div>';
+        setHTML($("tkOut"), h);
+        setTxt($("tkSum"), sum);
+      }
+      $("tkBody").addEventListener("input", function (e) {
+        tkRead(e.target, false);
+      });
+      $("tkBody").addEventListener("change", function (e) {
+        tkRead(e.target, true);
+      });
+      function tkRead(el, full) {
+        var k = S.tk;
+        if (!k) return;
+        if (el.dataset.leg != null) k.legs[+el.dataset.leg].act = el.value;
+        else if (el.dataset.f) {
+          var f = el.dataset.f;
+          k[f] = el.type === "checkbox" ? el.checked : el.type === "number" ? parseFloat(el.value) || 0 : el.value;
+          if (f === "qty") k.qty = Math.max(1, Math.round(k.qty));
+        } else return;
+        if (full && (el.tagName === "SELECT" || el.type === "checkbox")) renderTk();
+        else tkOut();
+      }
+      /* ticket builders */
+      function legOf(a, act) {
+        return { act: act, exp: a.pos.exp, strike: a.pos.strike, cp: a.pos.cp, bid: a.bid, ask: a.ask };
+      }
+      function tkFromButton(b) {
+        var d = b.dataset;
+        if (d.tk) {
+          var q = d.tk.split("|"),
+            a = advOf(q[1]);
+          if (!a) return;
+          var base = { sym: a.pos.sym, qty: a.pos.contracts };
+          if (q[0] === "recroll") {
+            var rr = S.rec[a.id] && S.rec[a.id].d,
+              x = rr && rr.actions.filter(function (z) {
+                return z.occ === q[2];
+              })[0];
+            if (!x) return;
+            var nl3 = { act: "Buy to Open", exp: x.exp, strike: x.strike, cp: a.pos.cp, bid: x.bid, ask: x.ask },
+              cl3 = legOf(a, "Sell to Close"),
+              net3 = (nl3.bid + nl3.ask) / 2 - (cl3.bid + cl3.ask) / 2;
+            openTicket(Object.assign(base, { legs: [cl3, nl3], otype: net3 > 0 ? "Net Debit" : "Net Credit", loss: a.mid < a.pos.cost, note: "Suggested exit around " + x.best_exit + "." }));
+          } else if (q[0] === "roll") {
+            var r = rollOf(a, q[2]);
+            if (!r) return;
+            var nl = { act: "Buy to Open", exp: r.exp, strike: r.strike, cp: a.pos.cp, bid: r.bid, ask: r.ask },
+              cl = legOf(a, "Sell to Close"),
+              net = (nl.bid + nl.ask) / 2 - (cl.bid + cl.ask) / 2;
+            openTicket(Object.assign(base, { legs: [cl, nl], otype: net > 0 ? "Net Debit" : net < 0 ? "Net Credit" : "Even", loss: a.mid < a.pos.cost }));
+          } else if (q[0] === "sell")
+            openTicket(Object.assign(base, { legs: [legOf(a, "Sell to Close")], otype: "Limit", loss: a.mid < a.pos.cost }));
+          else
+            openTicket(Object.assign(base, { legs: [legOf(a, "Sell to Close")], otype: "Limit", tif: "GTC", note: "Hold means no order today. This is an exit order you could leave working (GTC) at a price you set above the mid." }));
+        } else if (d.tkrt && RT) {
+          var a2 = RT.a,
+            r2_ = rollOf(a2, RT.occ),
+            nl2 = { act: "Buy to Open", exp: r2_.exp, strike: r2_.strike, cp: a2.pos.cp, bid: r2_.bid, ask: r2_.ask },
+            b0 = { sym: a2.pos.sym, qty: a2.pos.contracts, loss: a2.mid < a2.pos.cost };
+          if (d.tkrt === "A") {
+            var cl2 = legOf(a2, "Sell to Close"),
+              net2 = (nl2.bid + nl2.ask) / 2 - (cl2.bid + cl2.ask) / 2;
+            openTicket(Object.assign(b0, { legs: [cl2, nl2], otype: net2 > 0 ? "Net Debit" : "Net Credit" }));
+          } else if (d.tkrt === "W1")
+            openTicket(Object.assign(b0, { legs: [legOf(a2, "Sell to Close")], otype: "Limit", note: "Weekend plan sell leg: enter it Friday by about 2:45 PM CT (options stop at 3:00 PM CT)." }));
+          else if (d.tkrt === "W2")
+            openTicket(Object.assign(b0, { legs: [legOf(a2, "Buy to Open")], otype: "Limit", note: "Weekend plan buy leg: enter it Monday after the open settles, about 8:45 to 9:00 AM CT. The price shown is today's quote; re-check the live bid and ask." }));
+          else if (d.tkrt === "B1")
+            openTicket(Object.assign(b0, { legs: [legOf(a2, "Sell to Close")], otype: "Limit", note: "Plan B sell leg: enter this by about 2:45 PM CT (options stop at 3:00 PM CT)." }));
+          else
+            openTicket(Object.assign(b0, { legs: [nl2], otype: "Limit", note: "Plan B buy leg: enter this after the open settles, about 8:45 to 9:00 AM CT. The price shown is today's quote; the open spread is wider. Re-check the live bid and ask." }));
+        } else if (d.tks && S.plan) {
+          var z = d.tks.split("|"),
+            st = S.plan.paths[+z[0]].steps[+z[1]],
+            m = /^(\S+) (\d{4}-\d\d-\d\d) ([\d.]+)([CP])$/.exec(st.contract);
+          if (!m) return;
+          var act = st.action.replace(/ \(final\)/, "").replace(/ to (\w)/, function (x, c) {
+              return " to " + c.toUpperCase();
+            }).replace(/^(\w)/, function (c) {
+              return c.toUpperCase();
+            }),
+            px = st.price;
+          openTicket({ sym: m[1], qty: st.n, legs: [{ act: act, exp: m[2], strike: +m[3], cp: m[4], bid: px, ask: px }], otype: "Limit", price: r2(px), note: "Planner step on " + st.date + ": the price is a model estimate for that date, not a live quote. Re-check the live bid and ask before you enter it." });
+        }
+      }
+
+      /* ---------------- collapsible sections ---------------- */
+      var COL = {};
+      try {
+        COL = JSON.parse(localStorage.getItem("ms_collapsed") || "{}") || {};
+      } catch (e) {
+        COL = {};
+      }
+      function saveCol() {
+        try {
+          localStorage.setItem("ms_collapsed", JSON.stringify(COL));
+        } catch (e) {}
+      }
+      var SEC = {};
+      function mkSec(box, key, title) {
+        var sh = document.createElement("div"),
+          sb = document.createElement("div"),
+          ss = document.createElement("span");
+        sh.className = "sh";
+        sb.className = "sb";
+        ss.className = "ss";
+        var ch = document.createElement("span");
+        ch.className = "chev";
+        while (title.nextSibling) sb.appendChild(title.nextSibling);
+        box.insertBefore(sh, title);
+        sh.appendChild(ch);
+        sh.appendChild(title);
+        sh.appendChild(ss);
+        box.appendChild(sb);
+        box.classList.toggle("shut", !!COL[key]);
+        SEC[key] = { box: box, ss: ss };
+        sh.onclick = function (e) {
+          if (e.target.closest("select,button,input,a")) return;
+          setSec(key, !box.classList.contains("shut"));
+        };
+      }
+      function setSec(key, shut) {
+        var b = SEC[key].box;
+        b.classList.toggle("shut", shut);
+        if (shut) COL[key] = 1;
+        else delete COL[key];
+        saveCol();
+        if (!shut) refit();
+      }
+      function setPx(shut) {
+        document.body.classList.toggle("pxc", shut);
+        if (shut) COL.px = 1;
+        else delete COL.px;
+        saveCol();
+        if (!shut)
+          setTimeout(function () {
+            if (ochart && S.tab === "O") ochart.timeScale().fitContent();
+            if (chart && S.tab === "Q") chart.timeScale().fitContent();
+          }, 60);
+      }
+      $("hdrq").onclick = function () {
+        setPx(!document.body.classList.contains("pxc"));
+      };
+      if (COL.px) document.body.classList.add("pxc");
+      var ps = document.querySelectorAll(
+        "#vQ .side .panel, #vO > .panel:not(.ohead)",
+      );
+      var keys = ["qstats", "finra", "grid", "chain", "adv", "watch"];
+      Array.prototype.forEach.call(ps, function (box, i) {
+        mkSec(box, keys[i], box.querySelector(":scope > h3"));
+      });
+      mkSec($("planner"), "plan", $("planner").querySelector(":scope > h4"));
+      /* "How this works": open the first time; closed state is saved in ms_collapsed */
+      $("rtBox").open = !COL.rtime;
+      $("rtBox").ontoggle = function () {
+        if (this.open) delete COL.rtime;
+        else COL.rtime = 1;
+        saveCol();
+      };
+      $("plHow").open = !COL.planhow;
+      $("plHow").ontoggle = function () {
+        if (this.open) delete COL.planhow;
+        else COL.planhow = 1;
+        saveCol();
+      };
+      function setTxt(el, t) {
+        if (el.textContent !== t) el.textContent = t;
+      }
+      function sums() {
+        var d = OD,
+          q = S.q,
+          t;
+        setTxt(
+          SEC.qstats.ss,
+          q
+            ? "Vol " +
+                big(q.volume) +
+                " | RVOL " +
+                (q.rvol == null ? "n/a" : n(q.rvol, 2) + "x") +
+                " | Short " +
+                (q.short_pct == null ? "n/a" : n(q.short_pct) + "%")
+            : "",
+        );
+        var fr = $("finra").querySelector("tr");
+        setTxt(
+          SEC.finra.ss,
+          fr
+            ? Array.prototype.map
+                .call(fr.cells, function (c) {
+                  return c.textContent;
+                })
+                .join(" | ")
+            : "",
+        );
+        if (d && d.grid)
+          setTxt(
+            SEC.grid.ss,
+            (S.gside === "C" ? "Calls" : "Puts") +
+              " | " +
+              $("gMetric").selectedOptions[0].text +
+              " | " +
+              d.grid.exps.length +
+              " dates x " +
+              d.grid.strikes.length +
+              " strikes",
+          );
+        if (d) {
+          var s = d.summary;
+          setTxt(
+            SEC.chain.ss,
+            d.exp +
+              " | P/C " +
+              n(s.pc_vol) +
+              " | Max pain " +
+              (s.max_pain == null ? "n/a" : n(s.max_pain)) +
+              " | Spot " +
+              n(d.spot),
+          );
+        }
+        var ok = ADV.filter(function (a) {
+          return !a.error && a.ranking && a.ranking.length;
+        });
+        t = ADV.length + (ADV.length === 1 ? " position" : " positions");
+        if (ok.length) t += " | best: " + ok[0].ranking[0].label;
+        setTxt(SEC.adv.ss, t);
+        var nc = ADV.filter(function (a) {
+          return !a.error && a.pos.cp === "C";
+        }).length;
+        setTxt(
+          SEC.plan.ss,
+          nc +
+            " owned " +
+            (nc === 1 ? "call" : "calls") +
+            (S.plan ? " | plan ran" : ""),
+        );
+        if (S.nw != null)
+          setTxt(
+            SEC.watch.ss,
+            S.nw + (S.nw === 1 ? " contract" : " contracts"),
+          );
+      }
+      [
+        "renderOptions",
+        "renderGrid",
+        "drawAdv",
+        "loadFinra",
+        "loadWatch",
+        "loadQuote",
+        "loadAdv",
+      ].forEach(function (nm) {
+        var f = window[nm];
+        window[nm] = function () {
+          var r = f.apply(this, arguments);
+          if (r && r.then)
+            return r.then(function (v) {
+              sums();
+              return v;
+            });
+          sums();
+          return r;
+        };
+      });
+      new ResizeObserver(function () {
+        document.documentElement.style.setProperty(
+          "--hh",
+          document.querySelector("header").offsetHeight + "px",
+        );
+      }).observe(document.querySelector("header"));
+      drawButtons();
+      loadFinra();
+      setTab("O");
+    </script>
+  </body>
+</html>
