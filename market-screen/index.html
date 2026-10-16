@@ -846,6 +846,7 @@
               <p><b>Roll timing</b> (in My positions) compares rolling now, both legs together (plan A), with selling before the close and buying after the next open (plan B). Plan B leaves you in cash overnight: you dodge a gap down and miss a gap up. It pays a wider spread at the open and avoids one night of time decay. The gap numbers come from the last year of daily bars. Press Timing on any roll row to fill it in. Sell by about 2:45 PM CT. Buy after the open settles, about 8:45 to 9:00 AM CT. Plan B is not a day trade.</p>
               <p><b>Weekend and day of week</b> (same panel): compares holding your option through the weekend with selling Friday before the close and rebuying Monday after the open, using real Friday-close to Monday-open gaps. The weekend costs three days of time decay, but markets usually price that in by Friday, so Monday's price already reflects it. That is a known effect, not a guarantee. A holiday weekend is flagged. The weekday bar chart and table show past patterns only: small sample, not predictive. A shuffle test says whether weekdays really differ or it is random noise.</p>
               <p><b>Order ticket</b> shows the fields of Fidelity's options ticket, filled in for a choice. It never connects to Fidelity and never places an order. Check every field on Fidelity's ticket before you submit.</p>
+              <p><b>Paper trading</b> (last panel) is a practice account that starts with $10,000 (you can change that when you reset it). Press <b>Paper trade</b> next to Copy on any order ticket to place it there. It supports Buy to Open and Sell to Close on calls and puts, and 2-leg rolls. Selling to open is not allowed (no naked shorts), and stop, trailing and conditional orders are not in paper mode. A market order fills at the delayed ask (buy) or bid (sell). A limit buy fills when the ask is at or below your limit, a limit sell when the bid is at or above it. Day orders end at 3:00 PM CT; GTC keeps working; FOK and IOC are tried once when you place them; AON is kept as a flag because every paper fill is complete. Orders fill only while the options market is open. The fee is the ticket's per-contract fee ($0.65). It is a cash account: sale cash is unsettled until the next business day. You may buy with it, but selling that purchase before the cash settles is flagged as a good-faith violation. Fills are checked whenever this page asks for quotes and when you press Check fills; nothing runs in the background. An option that expires in the money is exercised for its intrinsic value in cash; the rest expire worthless. Every fill is simulated from ~15-minute delayed quotes, so real fills differ. Colours: green is a gain, red a loss, gold is unsettled cash, orange is a warning or error, the blue line is the account value. Press Best moves on a paper position to run the same simulation as Best moves in My positions.</p>
               <h5>Limits</h5>
               <p>The result assumes the dip and rebound happen exactly as you enter them. Prices are model estimates from delayed data. Spreads are today's spreads. This is not advice.</p>
               <h5>Worked example (your last run)</h5>
@@ -907,6 +908,26 @@
           <h3>Watchlist <span class="note">options delayed ~15 min</span></h3>
           <div class="err" id="werr"></div>
           <div class="tw"><table id="watch"></table></div>
+        </div>
+        <div class="panel" style="margin-top: 10px" id="paperPanel">
+          <h3>Paper trading <span class="note">simulated, ~15-min delayed quotes</span></h3>
+          <div class="note">Practice account in a simulated cash account: buying needs cash, sale proceeds settle the next business day (T+1), and selling a purchase made with unsettled cash before it settles is flagged as a good-faith violation. Fills are simulated from ~15-min delayed quotes; real fills differ. Press Paper trade on any order ticket, or use Buy ticket below.</div>
+          <div class="lgd" id="paperLeg"></div>
+          <div class="posform">
+            <label>Strike (symbol and expiration as shown on the Options tab)<input id="paperK" type="number" step="0.5" min="0" /></label>
+            <label>Call / put<select id="paperCp"><option value="C">Call</option><option value="P">Put</option></select></label>
+            <label>Contracts<input id="paperQty" type="number" step="1" min="1" value="1" /></label>
+            <button type="button" id="paperBuy">Buy ticket</button>
+            <button type="button" class="on" id="paperCheck">Check fills</button>
+            <button type="button" id="paperResetBtn">Reset account</button>
+          </div>
+          <div class="posform" id="paperResetBox" style="display: none">
+            <label>Starting cash (this wipes positions, orders and history)<input id="paperStart" type="number" step="100" min="1" value="10000" /></label>
+            <button type="button" class="on" id="paperResetGo">Confirm reset</button>
+            <button type="button" id="paperResetNo">Cancel</button>
+          </div>
+          <div class="err" id="paperErr"></div>
+          <div id="paperOut"><div class="note">Loading the paper account...</div></div>
         </div>
       </section>
     </main>
@@ -3182,6 +3203,7 @@
           loadQuote(),
           loadAdv(),
           loadOChart(),
+          loadPaper(),
         ]);
       }
       function schedule() {
@@ -3450,6 +3472,7 @@
       }
       /* t = {acct, sym, qty, legs:[{act, exp, strike, cp, bid, ask}], otype, price, tif, aon, cond, fee, trail, trailU, stop, loss, note} */
       function openTicket(t) {
+        S.tkMsg = null;
         S.tk = Object.assign({ acct: (S.tk && S.tk.acct) || "", fee: (S.tk && S.tk.fee) || 0.65, tif: "DAY", aon: false, cond: "none", trail: 0.1, trailU: "$", stop: 0 }, t);
         var k = S.tk;
         k.multi = k.legs.length > 1;
@@ -3566,7 +3589,8 @@
         w.push("Options trade only 8:30 AM to 3:00 PM CT. Orders entered after hours wait for the next session. Extended hours (6:00 to 8:28 AM CT, 3:00 to 7:00 PM CT) are stock only and do not fill options.");
         if (k.note) w.push(k.note);
         var h =
-          '<div class="pos"><b id="tkSumTxt">' + esc(sum) + '</b> <button type="button" class="today" id="tkCopy">Copy</button></div>' +
+          '<div class="pos"><b id="tkSumTxt">' + esc(sum) + '</b> <button type="button" class="today" id="tkCopy">Copy</button> <button type="button" class="today" id="tkPaper" title="Place this order in the simulated paper account">Paper trade</button>' +
+          (S.tkMsg ? ' <span class="' + (S.tkMsg.bad ? "err" : "up") + '" id="tkPaperMsg">' + esc(S.tkMsg.text) + "</span>" : "") + "</div>" +
           '<div class="note"><b>' + est + '</b>. Fee: $' + n(k.fee) + " per contract is an assumption you can edit.</div>";
         w.forEach(function (x) {
           h += '<div class="note">' + esc(x) + "</div>";
@@ -3584,6 +3608,7 @@
       function tkRead(el, full) {
         var k = S.tk;
         if (!k) return;
+        S.tkMsg = null;
         if (el.dataset.leg != null) k.legs[+el.dataset.leg].act = el.value;
         else if (el.dataset.f) {
           var f = el.dataset.f;
@@ -3657,6 +3682,179 @@
         }
       }
 
+      /* ---------------- paper trading (simulated; the server keeps paper.json, fills are checked on request) ---------------- */
+      var PP = null;
+      S.prec = S.prec || {};
+      function m2(x, sign) {
+        if (x == null || isNaN(x)) return "n/a";
+        return (x < 0 ? "-" : sign ? "+" : "") + "$" + n(Math.abs(x), 2);
+      }
+      /* paper times arrive as ISO with an ET offset; show them in Matt's Central time */
+      var CTF = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" });
+      function ctT(s) {
+        var d = new Date(s), p = {};
+        if (isNaN(d)) return s;
+        CTF.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+        return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " " + p.timeZoneName;
+      }
+      function loadPaper() {
+        return api("/api/paper").then(function (d) {
+          if (d.error || !d.positions) {
+            $("paperErr").textContent = d.error || "Paper trading needs the newer server: restart Market Screen on MattOffice.";
+            return;
+          }
+          $("paperErr").textContent = "";
+          PP = d;
+          drawPaper();
+        });
+      }
+      function paperSpark(sn) {
+        if (!sn || sn.length < 2) return '<div class="note">The account-value line appears after two snapshots. A snapshot is taken when you place, cancel or reset an order, and when this page checks quotes. No background job runs.</div>';
+        var W = 1000, H = 70, pl = 6, pr = 6, pt = 8, pb = 8;
+        var ts = sn.map(function (s) { return Date.parse(s.t); }), vs = sn.map(function (s) { return s.v; });
+        var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+        var vmin = lo, vmax = hi;
+        if (hi === lo) { hi += 1; lo -= 1; }
+        var pts = sn.map(function (s, i) {
+          var x = t1 === t0 ? pl + (i / (sn.length - 1)) * (W - pl - pr) : pl + ((ts[i] - t0) / (t1 - t0)) * (W - pl - pr);
+          return x.toFixed(1) + "," + (pt + (1 - (s.v - lo) / (hi - lo)) * (H - pt - pb)).toFixed(1);
+        });
+        return '<div class="note">Account value over time (' + sn.length + " snapshots): " + m2(vs[0]) + " to " + m2(vs[vs.length - 1]) + ' (low ' + m2(vmin) + ', high ' + m2(vmax) + ')</div>' +
+          '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" class="pay" style="height:70px"><polyline fill="none" stroke="#4da3ff" stroke-width="2" vector-effect="non-scaling-stroke" points="' + pts.join(" ") + '"/><polyline fill="none" stroke="#4da3ff" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke" points="' + pts[pts.length - 1] + " " + pts[pts.length - 1] + '"/></svg>';
+      }
+      function paperRecCard(p) {
+        var r = S.prec[p.id];
+        var h = '<div class="rec"><h4 style="margin-top:0">Best moves for ' + esc(p.label) + "</h4>";
+        if (!r || (!r.d && !r.error)) return h + '<div class="note">Working out the best moves from the stock\'s own history...</div></div>';
+        if (r.error) return h + '<div class="err">' + esc(r.error) + "</div></div>";
+        var d = r.d, m = function (x) { return '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>"; };
+        h += '<div class="note">' + esc(d.vol.verdict) + " Cost basis used: your paper fill price plus fees (" + m2(p.avg) + " per share).</div><ol class=\"rk\">";
+        d.top.forEach(function (x) {
+          h += '<li class="' + x.kind + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + "</li>";
+        });
+        h += "</ol>";
+        ["up", "flat", "down"].forEach(function (k) {
+          var v = d.views[k];
+          h += '<div class="note">If the stock ' + v.name + ": best is <b>" + esc(v.label) + "</b>" + (v.kind === "sell" ? "" : ", exit around " + v.exit) + ", about " + m(v.ev) + ".</div>";
+        });
+        return h + '<div class="note">' + esc(d.caveat) + " Simulation, not advice.</div></div>";
+      }
+      function drawPaper() {
+        var d = PP;
+        if (!d) return;
+        setHTML($("paperLeg"), lgd([["sw", "var(--up)", "gain"], ["sw", "var(--dn)", "loss"], ["ln", "#4da3ff", "account value"], ["sw", "#f0b429", "unsettled cash"], ["sw", "var(--warn)", "good-faith violation or error"]]));
+        var h = '<div class="sum">' +
+          card("Account value", m2(d.total) + ' <span class="' + plc(d.pl) + '">' + m2(d.pl, 1) + " (" + (d.pl_pct >= 0 ? "+" : "") + n(d.pl_pct, 1) + "%)</span>") +
+          card("Settled cash", m2(d.settled)) +
+          card("Unsettled cash (T+1)", '<span style="color:#f0b429">' + m2(d.unsettled) + "</span>") +
+          card("Buying power", m2(d.buying_power) + (d.reserved ? ' <span class="note">(' + m2(d.reserved) + " held for open orders)</span>" : "")) +
+          card("Positions", m2(d.positions_value)) + "</div>";
+        if (d.unsettled_items.length)
+          h += '<div class="note">Unsettled: ' + d.unsettled_items.map(function (u) { return m2(u.amt) + " settles " + u.settle; }).join("; ") + ". Cash account: you may buy with it, but selling that purchase before it settles is a good-faith violation.</div>";
+        if (d.violations) h += '<div class="err">Good-faith violations so far: ' + d.violations + ". See History.</div>";
+        h += '<div class="note">' + (d.in_session ? "Options market is open." : "Options market is closed: orders wait for the next session.") + " Quotes as of " + esc(d.asof) + ". Fills are " + esc(d.flag) + ".</div>";
+        h += paperSpark(d.snaps);
+        h += "<h4>Positions</h4>";
+        if (!d.positions.length) h += '<div class="note">No paper positions. Press Buy ticket above, or Paper trade on any order ticket.</div>';
+        else {
+          h += '<div class="tw"><table><tr><th style="text-align:left">Contract</th><th>Qty</th><th>Avg cost</th><th>Mark (mid)</th><th>Value</th><th>P/L</th><th>%</th><th></th></tr>';
+          d.positions.forEach(function (p) {
+            h += '<tr><td style="text-align:left">' + esc(p.label) + (p.gfv_until ? '<div class="note" style="color:#f0b429">bought with unsettled cash until ' + p.gfv_until + ": selling before then is a good-faith violation</div>" : "") + "</td><td>" + p.qty + "</td><td>" + m2(p.avg) + "</td><td>" + (p.mark == null ? "n/a" : m2(p.mark)) + (p.stale ? " (last)" : "") + "</td><td>" + m2(p.value) + '</td><td class="' + plc(p.pl) + '">' + m2(p.pl, 1) + '</td><td class="' + plc(p.pl) + '">' + (p.pct == null ? "n/a" : (p.pct >= 0 ? "+" : "") + n(p.pct, 1) + "%") +
+              '</td><td><button type="button" data-pp="sell|' + p.id + '">Sell ticket</button> <button type="button" data-pp="rec|' + p.id + '">Best moves</button></td></tr>';
+          });
+          h += "</table></div>";
+          d.positions.forEach(function (p) {
+            if (S.prec[p.id]) h += paperRecCard(p);
+          });
+        }
+        h += "<h4>Open orders</h4>";
+        var oo = d.orders.filter(function (o) { return o.status === "open"; });
+        if (!oo.length) h += '<div class="note">No open orders.</div>';
+        else {
+          h += '<div class="tw"><table><tr><th style="text-align:left">Order</th><th style="text-align:left">Details</th><th>Placed</th><th>Ends</th><th></th></tr>';
+          oo.forEach(function (o) {
+            h += '<tr><td style="text-align:left">' + o.id + '</td><td style="text-align:left">' + esc(o.text) + "</td><td>" + esc(ctT(o.created)) + "</td><td>" + (o.expires ? esc(ctT(o.expires)) : "until filled or canceled") + '</td><td><button type="button" data-pp="cancel|' + o.id + '">Cancel</button></td></tr>';
+          });
+          h += "</table></div>";
+        }
+        h += "<h4>History</h4>";
+        if (!d.history.length) h += '<div class="note">Nothing yet.</div>';
+        else {
+          h += '<div class="tw" style="max-height:320px"><table><tr><th style="text-align:left">Time (CT)</th><th style="text-align:left">What happened</th><th>Cash</th><th>Realized</th></tr>';
+          d.history.forEach(function (x) {
+            var txt = x.kind === "fill" ? x.act.toUpperCase() + " " + x.qty + " " + x.label + " at " + n(x.px) + ", fee " + m2(x.fee) : x.text || x.kind;
+            h += '<tr><td style="text-align:left">' + esc(ctT(x.t)) + '</td><td style="text-align:left">' + esc(txt) +
+              (x.kind === "fill" || x.kind === "exercise" || x.kind === "expire" ? '<div class="note">' + esc(x.note) + (x.settles ? "; cash settles " + x.settles : "") + "</div>" : "") +
+              (x.gfv ? '<div class="err" style="padding:0">' + esc(x.gfv) + "</div>" : "") + "</td><td>" + (x.cash == null ? "" : '<span class="' + plc(x.cash) + '">' + m2(x.cash, 1) + "</span>") + "</td><td>" + (x.realized == null ? "" : '<span class="' + plc(x.realized) + '">' + m2(x.realized, 1) + "</span>") + "</td></tr>";
+          });
+          h += "</table></div>";
+        }
+        setHTML($("paperOut"), h);
+      }
+      function paperPost(path, body) {
+        return apiFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+          .then(function (r) { return r.json(); })
+          .catch(function () { return { error: API ? API_DOWN : "Server not reachable." }; });
+      }
+      function paperMsg(r) {
+        if (r.error) return { bad: true, text: r.error };
+        var o = r.order;
+        if (o.status === "filled") return { text: "Paper order " + o.id + " FILLED at " + o.fill_px.map(function (p) { return "$" + n(p); }).join(" / ") + " (" + r.flag + ")." };
+        if (o.status === "open") return { text: "Paper order " + o.id + " is working: " + (r.in_session ? "waiting for the delayed quote to reach your price." : "the options market is closed, so it waits for the next session.") };
+        return { bad: true, text: "Paper order " + o.id + " " + o.status + ": " + (o.reason || "") };
+      }
+      document.addEventListener("click", function (e) {
+        var t = e.target.closest && e.target.closest("button");
+        if (!t) return;
+        if (t.id === "tkPaper" && S.tk) {
+          var k = S.tk, fl = k.otype === "Limit" || k.otype === "Stop Limit" || k.multi;
+          paperPost("/api/paper/order", {
+            sym: k.sym, qty: k.qty, otype: k.otype, price: fl ? +k.price : null, tif: k.tif, aon: !!k.aon, cond: k.cond, fee: k.fee,
+            legs: k.legs.map(function (l) { return { act: l.act, exp: l.exp, strike: l.strike, cp: l.cp }; }),
+          }).then(function (r) {
+            S.tkMsg = paperMsg(r);
+            if (!r.error) { PP = r; drawPaper(); sums(); if (SEC.paper.box.classList.contains("shut")) setSec("paper", false); }
+            tkOut();
+          });
+          return;
+        }
+        if (t.id === "paperCheck") {
+          paperPost("/api/paper/check").then(function (r) { if (r.error) $("paperErr").textContent = r.error; else { $("paperErr").textContent = ""; PP = r; drawPaper(); sums(); } });
+        } else if (t.id === "paperResetBtn") $("paperResetBox").style.display = "flex";
+        else if (t.id === "paperResetNo") $("paperResetBox").style.display = "none";
+        else if (t.id === "paperResetGo") {
+          paperPost("/api/paper/reset", { confirm: true, start_cash: parseFloat($("paperStart").value) }).then(function (r) {
+            if (r.error) { $("paperErr").textContent = r.error; return; }
+            $("paperErr").textContent = "";
+            S.prec = {};
+            PP = r;
+            $("paperResetBox").style.display = "none";
+            drawPaper();
+            sums();
+          });
+        } else if (t.id === "paperBuy") {
+          var kk = parseFloat($("paperK").value), cp = $("paperCp").value;
+          var row = OD && OD.chain.filter(function (x) { return x.k === kk; })[0], q = row && row[cp];
+          if (!q) { $("paperErr").textContent = "Strike " + (isNaN(kk) ? "?" : kk) + " " + (cp === "C" ? "call" : "put") + " is not in the chain shown for " + (OD ? OD.exp : "this expiration") + ". Pick a listed strike on the Options tab."; return; }
+          $("paperErr").textContent = "";
+          openTicket({ sym: S.sym, qty: Math.max(1, Math.round(parseFloat($("paperQty").value) || 1)), legs: [{ act: "Buy to Open", exp: OD.exp, strike: kk, cp: cp, bid: q.bid || 0, ask: q.ask || 0 }], otype: "Limit", note: "Opened from Paper trading. Press Paper trade to place it in the simulated account." });
+        } else if (t.dataset.pp) {
+          var z = t.dataset.pp.split("|"), p = PP && PP.positions.filter(function (x) { return x.id === z[1]; })[0];
+          if (z[0] === "cancel")
+            apiFetch("/api/paper/order?id=" + encodeURIComponent(z[1]), { method: "DELETE" }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) $("paperErr").textContent = r.error; else { PP = r; drawPaper(); sums(); } });
+          else if (z[0] === "sell" && p)
+            openTicket({ sym: p.sym, qty: p.qty, legs: [{ act: "Sell to Close", exp: p.exp, strike: p.strike, cp: p.cp, bid: p.bid || 0, ask: p.ask || 0 }], otype: "Limit", loss: p.pl < 0, note: "Opened from a paper position." });
+          else if (z[0] === "rec" && p) {
+            S.prec[p.id] = { busy: true };
+            drawPaper();
+            api("/api/paper/recommend?id=" + encodeURIComponent(p.id)).then(function (d) {
+              S.prec[p.id] = d.error ? { error: d.error } : { d: d };
+              drawPaper();
+            });
+          }
+        }
+      });
+
       /* ---------------- collapsible sections ---------------- */
       var COL = {};
       try {
@@ -3718,7 +3916,7 @@
       var ps = document.querySelectorAll(
         "#vQ .side .panel, #vO > .panel:not(.ohead)",
       );
-      var keys = ["qstats", "finra", "grid", "chain", "adv", "watch"];
+      var keys = ["qstats", "finra", "grid", "chain", "adv", "watch", "paper"];
       Array.prototype.forEach.call(ps, function (box, i) {
         mkSec(box, keys[i], box.querySelector(":scope > h3"));
       });
@@ -3811,6 +4009,11 @@
             SEC.watch.ss,
             S.nw + (S.nw === 1 ? " contract" : " contracts"),
           );
+        if (PP)
+          setTxt(
+            SEC.paper.ss,
+            "Cash " + usd(PP.settled + PP.unsettled) + " | " + PP.positions.length + (PP.positions.length === 1 ? " position" : " positions") + " | P/L " + usd(PP.pl, 1),
+          );
       }
       [
         "renderOptions",
@@ -3820,6 +4023,7 @@
         "loadWatch",
         "loadQuote",
         "loadAdv",
+        "loadPaper",
       ].forEach(function (nm) {
         var f = window[nm];
         window[nm] = function () {
