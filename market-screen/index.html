@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Market Screen</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2312151a'/%3E%3Cpath d='M2 12 6 7l3 3 5-6' fill='none' stroke='%2326a69a' stroke-width='2'/%3E%3C/svg%3E" />
     <style>
       :root {
         --bg: #0b0d10;
@@ -623,125 +624,364 @@
       .panel {
         scroll-margin-top: calc(var(--hh, 44px) + 200px);
       }
+/* ===== v2 (2026-10-26) ===== */
+header {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px 10px;
+  min-width: 0;
+}
+header input#sym {
+  width: 64px;
+}
+.hdrq {
+  cursor: default;
+  margin-left: 0;
+  text-align: left;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+#jump {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+#jump::-webkit-scrollbar {
+  display: none;
+}
+#jump a {
+  color: var(--acc);
+  text-decoration: none;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+#stick {
+  position: sticky;
+  top: var(--hh, 44px);
+  z-index: 4;
+  background: var(--p1);
+  border-bottom: 1px solid var(--line);
+  padding: 4px 10px 4px;
+}
+.ybar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+}
+#yrng {
+  display: flex;
+  gap: 2px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+#yrng button {
+  padding: 2px 6px;
+  font-size: 12px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mut);
+}
+#yrng button.on {
+  background: #1d3a5c;
+  color: var(--tx);
+  border-color: var(--acc);
+}
+.ychg {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#yexp {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+#ychart {
+  height: 240px;
+  width: 100%;
+}
+main > .panel,
+main > #sRes {
+  margin-top: 10px;
+}
+main > .panel:first-child {
+  margin-top: 0;
+}
+.panel {
+  scroll-margin-top: calc(var(--hh, 44px) + var(--sh, 200px) + 6px);
+}
+#sRes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  scroll-margin-top: calc(var(--hh, 44px) + var(--sh, 200px) + 6px);
+}
+#xov {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+#xov.hide {
+  display: none;
+}
+.xbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--p1);
+  border-bottom: 1px solid var(--line);
+}
+#xbody {
+  flex: 1;
+  min-height: 0;
+}
+/* no fixed-height inner scroll boxes: the page scrolls as one */
+.tw,
+.tw.grid {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.stats {
+  grid-template-columns: 1fr 1fr;
+}
+/* holdings strip */
+.hrow {
+  display: grid;
+  grid-template-columns: 1.7fr 0.6fr 0.7fr 0.7fr 0.9fr 0.7fr 0.9fr 0.8fr 0.5fr 1.3fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.hrow > span {
+  min-width: 0;
+  text-align: right;
+}
+.hrow > .c-nm,
+.hrow > .c-fl {
+  text-align: left;
+}
+.hrow.hhead {
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.hrow.htot {
+  font-weight: 700;
+  background: var(--p2);
+}
+.hrow .c::before {
+  display: none;
+}
+.chip {
+  display: inline-block;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-right: 3px;
+  white-space: nowrap;
+}
+.ph {
+  margin-bottom: 4px;
+}
+.flowsum {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.flowsum .card .v {
+  font-size: 14px;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.two ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+@media (max-width: 900px) {
+  #ychart {
+    height: 150px;
+  }
+  .hdrq .mut {
+    display: none;
+  }
+  #sRes,
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .xc {
+    display: none;
+  }
+  .hrow.hhead {
+    display: none;
+  }
+  .hrow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 7px 2px;
+  }
+  .hrow > span {
+    text-align: left;
+  }
+  .hrow .c::before {
+    display: block;
+    content: attr(data-l);
+    color: var(--mut);
+    font-size: 10px;
+  }
+  .hrow > .c-nm {
+    grid-column: 1 / 4;
+  }
+  .hrow > .c-ac {
+    grid-column: 4;
+    text-align: right;
+  }
+  .hrow > .c-fl,
+  .hrow > .c-wide {
+    grid-column: 1 / -1;
+  }
+  .pos table th,
+  .pos table td,
+  .flowtbl th,
+  .flowtbl td {
+    white-space: normal;
+    padding: 3px 3px;
+  }
+  .pos .tw,
+  .flowtbl {
+    overflow-x: visible;
+  }
+  .ph {
+    overflow-wrap: anywhere;
+  }
+}
+      .fresh { color: var(--mut); font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+      .fresh.stale { color: var(--warn); font-weight: 700; }
+      #yfresh { min-height: 14px; line-height: 14px; }
+      .ywrap { position: relative; }
+      .ytip { position: absolute; top: 2px; left: 6px; z-index: 3; font-size: 11px; color: var(--tx); pointer-events: none; font-variant-numeric: tabular-nums; background: rgba(18,21,26,0.8); padding: 0 3px; }
+      .hdrq { width: auto !important; min-width: 0; overflow: hidden; }
+      #jump { flex: 1 1 0; }
+      @media (max-width: 600px) {
+        header { flex-wrap: wrap; row-gap: 4px; }
+        header .hdrq { flex: 1 1 0; }
+        #jump { flex: 1 0 100%; margin-left: 0; gap: 3px; }
+        #jump a { flex: 1 1 auto; text-align: center; padding: 4px 3px; }
+      }
+      @media (max-width: 900px) {
+        .ychg { display: none; }
+        .hrow > .c-nm { grid-column: 1 / -1; }
+        .hrow > .c-fl { grid-column: 1 / 4; }
+        .hrow > .c-wide { grid-column: 1 / -1; }
+      }
+      /* candle chart + option overlays */
+      .kbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 4px; }
+      #krng { display: flex; gap: 2px; }
+      #krng button, .kbar > button, #kiv { padding: 3px 8px; font-size: 12px; }
+      #krng button { border-color: transparent; background: transparent; color: var(--mut); }
+      #krng button.on { background: #1d3a5c; color: var(--tx); border-color: var(--acc); }
+      #kiv { font: inherit; font-size: 12px; color: var(--tx); background: var(--p2); border: 1px solid var(--line); border-radius: 4px; }
+      .kwrap { position: relative; }
+      #kchart { height: 460px; width: 100%; }
+      .ktip { position: absolute; top: 4px; left: 6px; z-index: 3; font-size: 11px; line-height: 15px; color: var(--tx); pointer-events: none; font-variant-numeric: tabular-nums; background: rgba(18,21,26,0.85); padding: 1px 4px; border-radius: 3px; max-width: calc(100% - 70px); }
+      #kLeg { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 2px; font-size: 12px; }
+      .kchip { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+      .kchip input { width: auto; margin: 0; padding: 0; }
+      .kchip .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+      .kchip .tag { font-size: 10px; color: var(--mut); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+      .kchip button.today { padding: 0 6px; }
+      #kRes { margin-top: 4px; }
+      @media (max-width: 900px) {
+        #kchart { height: 380px; }
+        #kLeg { flex-direction: column; }
+      }
     </style>
   </head>
   <body>
     <header>
       <form id="symform">
-        <input
-          id="sym"
-          value="GME"
-          autocomplete="off"
-          aria-label="Ticker"
-        /><button>Go</button>
+        <input id="sym" value="GME" autocomplete="off" aria-label="Ticker" /><button>Go</button>
       </form>
-      <div class="tabs">
-        <button id="tabO" class="on">Options</button
-        ><button id="tabQ">Quote</button>
-      </div>
-      <div class="hdrq" id="hdrq" title="Show or hide the price chart">
-        <span class="chev" id="pxchev"></span><span id="hdrt">loading</span>
-      </div>
+      <div class="hdrq" id="hdrq"><span id="hdrt">loading</span></div>
+      <nav id="jump">
+        <a href="#sCandle">Candles</a><a href="#sHold">Holdings</a><a href="#sFlow">Flow</a><a href="#sAccum">Accumulation</a><a href="#sChain">Chain</a><a href="#sRes">Research</a>
+      </nav>
     </header>
+    <div id="stick">
+      <div class="ybar">
+        <div id="yrng"></div>
+        <span class="ychg" id="ychg"></span>
+        <button type="button" id="yexp" title="Open the advanced chart full screen">Expand</button>
+      </div>
+      <div class="note" id="yfresh"></div>
+      <div class="ywrap"><div id="ytip" class="ytip"></div><div id="ychart"></div></div>
+    </div>
+    <div id="xov" class="hide">
+      <div class="xbar"><b id="xtitle"></b><button type="button" id="xclose">Close</button></div>
+      <div id="xbody"></div>
+    </div>
     <main>
-      <section id="vQ" class="hide">
-        <div class="quote">
-          <div class="panel pxq">
-            <div class="bar" id="ivbar"></div>
-            <div class="bar" id="rgbar"></div>
-            <div id="chart"></div>
-            <div class="note" id="chartnote"></div>
+      <div class="panel" id="sCandle">
+        <h3>Candles + options <span class="note">Yahoo bars, delayed ~15 min</span></h3>
+        <div id="kbox">
+          <div class="kbar">
+            <div id="krng"></div>
+            <select id="kiv" aria-label="Interval"></select>
+            <button type="button" id="klog" title="Logarithmic price axis">Log</button>
+            <button type="button" id="kext" title="Show pre-market and after-hours bars">Ext</button>
           </div>
-          <div class="side">
-            <div class="panel">
-              <h3>Quote <span class="note" id="qnote"></span></h3>
-              <div class="stats" id="stats"></div>
-              <div class="err" id="qerr"></div>
+          <div class="err" id="kErr"></div>
+          <div class="kwrap"><div id="kTip" class="ktip"></div><div id="kchart"></div></div>
+          <div id="kLeg"></div>
+          <details class="how" id="kPick">
+            <summary>Add an option overlay from the chain</summary>
+            <div class="posform">
+              <label>Expiration<select id="kExp"></select></label>
+              <label>Call / put<select id="kCp"><option value="C">Call</option><option value="P">Put</option></select></label>
+              <label>Strike<select id="kK"></select></label>
+              <button type="button" class="on" id="kAdd">Add overlay</button>
             </div>
-            <div class="panel">
-              <h3>FINRA daily short volume</h3>
-              <div id="finra" class="note">loading</div>
-            </div>
-            <div class="l2">Level 2 needs a broker API (Schwab/Tradier)</div>
-          </div>
+          </details>
+          <div class="note" id="kRes"></div>
         </div>
-      </section>
-      <section id="vO">
-        <div class="panel ohead pxo">
-          <div id="ochart"></div>
-          <div class="note" id="ochartnote"></div>
-        </div>
-        <div class="panel" style="margin-top: 10px">
-          <h3>Prices across dates: strike x expiration</h3>
-          <div class="lgd" id="gLeg"></div>
-          <div class="exps">
-            <div class="seg" id="gSide">
-              <button data-v="C">Calls</button><button data-v="P">Puts</button>
-            </div>
-            <select id="gMetric">
-              <option value="0">Mark</option>
-              <option value="1">Volume</option>
-              <option value="2">Open interest</option>
-              <option value="3">IV</option>
-              <option value="4">Delta</option>
-              <option value="pct">Mark as % of spot</option>
-            </select>
-            <button type="button" class="today" id="gToday" title="Scroll back to the nearest expiration">Today</button>
-          </div>
-          <div class="tw grid"><table id="grid"></table></div>
-          <div class="note">
-            Every listed expiration, 30 strikes nearest the money. Brighter =
-            higher (colour scale clipped to the 5th-95th percentile). A dash
-            means no value (IV 0 from CBOE is shown as a dash). Highlighted row
-            = at the money. Tap a cell to open that expiration in the chain
-            below and fill the My positions form.
-          </div>
-        </div>
-        <div class="panel" style="margin-top: 10px">
-          <h3>Options chain <span class="note" id="onote"></span></h3>
-          <div class="lgd" id="cLeg"></div>
-          <div class="exps">
-            <div class="seg" id="cSide">
-              <button data-v="C">Calls</button><button data-v="P">Puts</button
-              ><button data-v="B">Both</button>
-            </div>
-            <select id="expsel"></select>
-            <button type="button" class="today" data-today="exp:expsel" title="Nearest expiration on or after today">Today</button>
-            <label class="fl"
-              >Strikes near the money +/-
-              <input id="fN" type="number" min="1" max="200" value="15" />
-            </label>
-            <label class="fl"
-              >Min volume
-              <input id="fV" type="number" min="0" value="0" />
-            </label>
-          </div>
-          <div class="err" id="oerr"></div>
-          <div class="sum" id="osum"></div>
-          <div class="lgd" id="vLeg"></div>
-          <div class="vchart"><svg id="chVol"></svg></div>
-          <div class="tw"><table id="chain"></table></div>
-          <div class="note">
-            Highlighted row = at the money. Orange volume = volume above open
-            interest (new positions today; a flag, not proof of direction). Mark
-            = (bid+ask)/2. Star = add to watchlist. Tap a bar in the graphic to
-            jump to that strike.
-          </div>
-        </div>
-        <div class="panel" style="margin-top: 10px" id="advisor">
-          <h3>
-            My positions <span class="note">options delayed ~15 min</span>
-          </h3>
-          <div class="lgd" id="aLeg"></div>
+      </div>
+      <div class="panel" id="sHold">
+        <h3>Holdings <span class="note" id="hdnote"></span></h3>
+        <div class="err" id="hderr"></div>
+        <div id="hdout"><div class="note">Loading holdings...</div></div>
+        <div id="hdedit"></div>
+        <details class="how" id="addBox">
+          <summary>Add a holding (option or shares)</summary>
           <form id="posform" class="posform">
+            <label>Kind<select id="pKind"><option value="option">Option</option><option value="share">Shares</option></select></label>
             <label>Symbol<input id="pSym" value="GME" /></label>
-            <label
+            <label class="optf"
               >Type<select id="pCp">
                 <option value="C">Call</option>
                 <option value="P">Put</option>
               </select></label
             >
-            <label
+            <label class="optf"
               >Strike<input
                 id="pK"
                 type="number"
@@ -749,14 +989,14 @@
                 min="0"
                 placeholder="30"
             /></label>
-            <label
+            <label class="optf"
               >Expiration<input
                 id="pExp"
                 type="date"
                 style="text-transform: none"
             /><button type="button" class="today" data-today="expin:pExp" title="Nearest expiration on or after today">Today</button></label>
             <label
-              >Contracts<input id="pN" type="number" min="1" step="1" value="1"
+              ><span id="pNLab">Contracts</span><input id="pN" type="number" min="1" step="1" value="1"
             /></label>
             <label
               >Cost / share<input
@@ -766,7 +1006,7 @@
                 min="0"
                 placeholder="1.50"
             /></label>
-            <details class="adv" style="flex-basis: 100%">
+            <details class="adv" style="flex-basis: 100%" open>
               <summary class="note" style="cursor: pointer">Advanced (optional): price target and by date. Leave empty and the app finds the best moves from the position alone.</summary>
               <div class="posform">
             <label
@@ -793,8 +1033,36 @@
             the next week instead.
           </div>
           <div class="err" id="perr"></div>
+        </details>
+      </div>
+      <div class="panel" id="sFlow">
+        <h3>Options flow and IV <span class="note">held tickers, delayed ~15 min</span></h3>
+        <div id="flout"><div class="note">Loading...</div></div>
+      </div>
+      <div class="panel" id="sAccum">
+        <h3>Share accumulation <span class="note">Yahoo daily bars + FINRA short volume</span></h3>
+        <div id="acout"><div class="note">Loading...</div></div>
+      </div>
+      <div id="sRes">
+        <div class="panel" id="pQuote">
+              <h3>Key stats <span class="note" id="qnote"></span></h3>
+              <div class="stats" id="stats"></div>
+              <div class="err" id="qerr"></div>
+            </div>
+            <div class="panel" id="pFinra">
+              <h3>FINRA daily short volume</h3>
+              <div id="finra" class="note">loading</div>
+            </div>
+            
+      </div>
+      <div class="panel" id="advisor">
+          <h3>
+            My positions <span class="note">options delayed ~15 min</span>
+          </h3>
+          <div class="lgd" id="aLeg"></div>
+          <div class="note">Add or edit holdings in the Holdings panel at the top.</div>
           <div id="advout"></div>
-          <details id="rtBox" class="how" open>
+          <details id="rtBox" class="how">
             <summary>Timing: overnight / weekend / day of week: <span id="rtSum">compare rolling now with selling before the close and buying after the open</span></summary>
             <div class="note">Plan A rolls now, both legs together. Plan B: sell by about 2:45 PM CT, then buy after the open settles, about 8:45 to 9:00 AM CT. Spreads are widest in the first minutes. Options trade only 8:30 AM to 3:00 PM CT. Use limit orders for both legs; avoid market orders at the open.</div>
             <form id="rtForm" class="posform">
@@ -813,7 +1081,7 @@
           </details>
           <div class="pos" id="planner">
             <h4 style="margin-top: 0">Peak-and-dip planner (owned calls)</h4>
-            <details id="plHow" class="how" open>
+            <details id="plHow" class="how">
               <summary>How this works</summary>
               <h5>What it answers</h5>
               <p>You own a call. You think the stock is at a peak, will dip, then rebound. Which move makes the most money by the rebound date?</p>
@@ -904,12 +1172,69 @@
             Lightweight Charts.
           </div>
         </div>
-        <div class="panel" style="margin-top: 10px">
+        <div class="panel" id="sChain">
+          <h3>Options chain <span class="note" id="onote"></span></h3>
+          <div class="lgd" id="cLeg"></div>
+          <div class="exps">
+            <div class="seg" id="cSide">
+              <button data-v="C">Calls</button><button data-v="P">Puts</button
+              ><button data-v="B">Both</button>
+            </div>
+            <select id="expsel"></select>
+            <button type="button" class="today" data-today="exp:expsel" title="Nearest expiration on or after today">Today</button>
+            <label class="fl"
+              >Strikes near the money +/-
+              <input id="fN" type="number" min="1" max="200" value="15" />
+            </label>
+            <label class="fl"
+              >Min volume
+              <input id="fV" type="number" min="0" value="0" />
+            </label>
+          </div>
+          <div class="err" id="oerr"></div>
+          <div class="sum" id="osum"></div>
+          <div class="lgd" id="vLeg"></div>
+          <div class="vchart"><svg id="chVol"></svg></div>
+          <div class="tw"><table id="chain"></table></div>
+          <div class="note">
+            Highlighted row = at the money. Orange volume = volume above open
+            interest (new positions today; a flag, not proof of direction). Mark
+            = (bid+ask)/2. Star = add to watchlist. Tap a bar in the graphic to
+            jump to that strike.
+          </div>
+        </div>
+        <div class="panel" id="pGrid">
+          <h3>Prices across dates: strike x expiration</h3>
+          <div class="lgd" id="gLeg"></div>
+          <div class="exps">
+            <div class="seg" id="gSide">
+              <button data-v="C">Calls</button><button data-v="P">Puts</button>
+            </div>
+            <select id="gMetric">
+              <option value="0">Mark</option>
+              <option value="1">Volume</option>
+              <option value="2">Open interest</option>
+              <option value="3">IV</option>
+              <option value="4">Delta</option>
+              <option value="pct">Mark as % of spot</option>
+            </select>
+            <button type="button" class="today" id="gToday" title="Scroll back to the nearest expiration">Today</button>
+          </div>
+          <div class="tw grid"><table id="grid"></table></div>
+          <div class="note">
+            Every listed expiration, 30 strikes nearest the money. Brighter =
+            higher (colour scale clipped to the 5th-95th percentile). A dash
+            means no value (IV 0 from CBOE is shown as a dash). Highlighted row
+            = at the money. Tap a cell to open that expiration in the chain
+            below and fill the My positions form.
+          </div>
+        </div>
+        <div class="panel" id="pWatch">
           <h3>Watchlist <span class="note">options delayed ~15 min</span></h3>
           <div class="err" id="werr"></div>
           <div class="tw"><table id="watch"></table></div>
         </div>
-        <div class="panel" style="margin-top: 10px" id="paperPanel">
+        <div class="panel" id="paperPanel">
           <h3>Paper trading <span class="note">simulated, ~15-min delayed quotes</span></h3>
           <div class="note">Practice account in a simulated cash account: buying needs cash, sale proceeds settle the next business day (T+1), and selling a purchase made with unsettled cash before it settles is flagged as a good-faith violation. Fills are simulated from ~15-min delayed quotes; real fills differ. Press Paper trade on any order ticket, or use Buy ticket below.</div>
           <div class="lgd" id="paperLeg"></div>
@@ -929,7 +1254,7 @@
           <div class="err" id="paperErr"></div>
           <div id="paperOut"><div class="note">Loading the paper account...</div></div>
         </div>
-      </section>
+      
     </main>
     <script
       src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"
@@ -940,20 +1265,14 @@
       "use strict";
       var S = {
         sym: "GME",
-        tab: "O",
-        interval: "1m",
-        rng: "1D",
         exp: "",
-        state: "closed",
+        state: "",
         timer: null,
-        fit: true,
       };
       var $ = function (id) {
         return document.getElementById(id);
       };
-      var INTERVALS = ["1m", "5m", "15m", "1D"],
-        RANGES = ["1D", "5D", "1M", "6M", "1Y"];
-
+      
       function esc(s) {
         return String(s).replace(/[&<>"]/g, function (c) {
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
@@ -1064,238 +1383,1293 @@
         patchKids(el, t);
       }
 
-      /* ---------------- chart ---------------- */
-      var chart = null,
-        sCandle,
-        sUp,
-        sMid,
-        sLo,
-        sVol,
-        sShade,
-        sRsi;
-      function buildChart() {
-        if (chart) {
-          chart.remove();
-          chart = null;
+      /* feed freshness: time is the feed's own last-trade stamp; orange when older than delay + 5 min in market hours */
+      function fresh(feed) {
+        if (!feed) return "";
+        var ts = feed.data_ts,
+          txt = feed.src;
+        if (ts && S.state && S.state !== "regular") {
+          /* off hours: the age grows all weekend, so say the market is closed and show the last-trade stamp */
+          var lt = new Date(ts * 1000);
+          return '<span class="fresh" title="Time is the last-trade stamp from the feed.">market closed, last ' +
+            esc(lt.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }) +
+            " CT (" + feed.src + ")") + "</span>";
         }
-        var L = LightweightCharts;
-        chart = L.createChart($("chart"), {
-          autoSize: true,
-          layout: {
-            background: { type: "solid", color: "#0b0d10" },
-            textColor: "#8a93a0",
-            attributionLogo: false,
-            panes: { separatorColor: "#262b33" },
-          },
-          grid: {
-            vertLines: { color: "#161a20" },
-            horzLines: { color: "#161a20" },
-          },
-          rightPriceScale: { borderColor: "#262b33" },
-          timeScale: {
-            borderColor: "#262b33",
-            timeVisible: S.interval !== "1D",
-            secondsVisible: false,
-          },
-          crosshair: { mode: L.CrosshairMode.Normal },
-        });
-        sShade = chart.addSeries(
-          L.AreaSeries,
-          {
-            priceScaleId: "shade",
-            topColor: "rgba(130,140,200,0.18)",
-            bottomColor: "rgba(130,140,200,0.18)",
-            lineVisible: false,
-            priceLineVisible: false,
-            lastValueVisible: false,
-            crosshairMarkerVisible: false,
-            autoscaleInfoProvider: function () {
-              return { priceRange: { minValue: 0, maxValue: 1 } };
-            },
-          },
-          0,
-        );
-        chart.priceScale("shade").applyOptions({
-          scaleMargins: { top: 0, bottom: 0 },
-          visible: false,
-        });
-        sVol = chart.addSeries(
-          L.HistogramSeries,
-          {
-            priceScaleId: "vol",
-            priceFormat: { type: "volume" },
-            priceLineVisible: false,
-            lastValueVisible: false,
-          },
-          0,
-        );
-        chart.priceScale("vol").applyOptions({
-          scaleMargins: { top: 0.82, bottom: 0 },
-          visible: false,
-        });
-        sCandle = chart.addSeries(
-          L.CandlestickSeries,
-          {
-            upColor: "#26a69a",
-            downColor: "#ef5350",
-            borderVisible: false,
-            wickUpColor: "#26a69a",
-            wickDownColor: "#ef5350",
-          },
-          0,
-        );
-        var lo = {
-          lineWidth: 1,
-          priceLineVisible: false,
-          lastValueVisible: false,
-          crosshairMarkerVisible: false,
-        };
-        sUp = chart.addSeries(
-          L.LineSeries,
-          Object.assign({ color: "#4da3ff" }, lo),
-          0,
-        );
-        sMid = chart.addSeries(
-          L.LineSeries,
-          Object.assign({ color: "#f0b429", lineStyle: 2 }, lo),
-          0,
-        );
-        sLo = chart.addSeries(
-          L.LineSeries,
-          Object.assign({ color: "#4da3ff" }, lo),
-          0,
-        );
-        sRsi = chart.addSeries(
-          L.LineSeries,
-          {
-            color: "#4da3ff",
-            lineWidth: 1,
-            priceLineVisible: false,
-            priceFormat: { type: "price", precision: 1, minMove: 0.1 },
-          },
-          1,
-        );
-        sRsi.createPriceLine({
-          price: 70,
-          color: "#5a6270",
-          lineWidth: 1,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: "",
-        });
-        sRsi.createPriceLine({
-          price: 30,
-          color: "#5a6270",
-          lineWidth: 1,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: "",
-        });
-        try {
-          var p = chart.panes();
-          p[0].setStretchFactor(3);
-          p[1].setStretchFactor(1);
-        } catch (e) {}
+        if (ts) {
+          var age = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+          txt +=
+            ", as of " +
+            new Date(ts * 1000).toLocaleTimeString("en-US", { timeZone: "America/Chicago" }) +
+            " CT, delayed " + age + " min";
+        } else txt += ", " + feed.delay + " min delayed";
+        var stale = !!ts && S.state === "regular" && Date.now() / 1000 - ts > (feed.delay + 5) * 60;
+        return '<span class="fresh' + (stale ? " stale" : "") + '" title="Time is the last-trade stamp from the feed. Expected delay ' + feed.delay + ' min.">' + esc(txt) + (stale ? " - STALE" : "") + "</span>";
       }
-      function loadBars() {
-        return api(
-          "/api/bars?sym=" +
-            S.sym +
-            "&interval=" +
-            S.interval +
-            "&rng=" +
-            S.rng,
-        ).then(function (d) {
-          if (d.error) {
-            $("chartnote").innerHTML =
-              '<span class="err">' + esc(d.error) + "</span>";
-            return;
-          }
-          var step = { "1m": 60, "5m": 300, "15m": 900, "1D": 86400 }[
-              d.interval
-            ],
-            b = d.bars,
-            c = [],
-            v = [],
-            sh = [],
-            u = [],
-            m = [],
-            l = [],
-            r = [];
-          b.forEach(function (x) {
-            c.push({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c });
-            v.push({
-              time: x.t,
-              value: x.v,
-              color:
-                x.c >= x.o ? "rgba(38,166,154,0.45)" : "rgba(239,83,80,0.45)",
-            });
-            if (x.s === "x") {
-              var pv = sh.length ? sh[sh.length - 1] : null;
-              // fill minute gaps inside an extended-hours run so the shade is solid
-              if (pv && pv.value === 1 && x.t - pv.time < 7200) {
-                for (var tt = pv.time + step; tt < x.t; tt += step)
-                  sh.push({ time: tt, value: 1 });
-              }
-              sh.push({ time: x.t, value: 1 });
-            } else sh.push({ time: x.t });
-            if (x.bu != null) {
-              u.push({ time: x.t, value: x.bu });
-              m.push({ time: x.t, value: x.bm });
-              l.push({ time: x.t, value: x.bl });
-            }
-            if (x.rsi != null) r.push({ time: x.t, value: x.rsi });
-          });
-          sCandle.setData(c);
-          sVol.setData(v);
-          sShade.setData(sh);
-          sUp.setData(u);
-          sMid.setData(m);
-          sLo.setData(l);
-          sRsi.setData(r);
-          if (S.fit) {
-            chart.timeScale().fitContent();
-            S.fit = false;
-          }
-          $("chartnote").innerHTML =
-            "Candles " +
-            d.interval +
-            ", " +
-            d.range +
-            (d.intraday ? ", shaded = pre/post market (ET)" : "") +
-            ". Bollinger Bands (20,2), RSI(14), volume. Yahoo bars, may lag up to ~15 min." +
-            (d.note ? ' <span class="err">' + esc(d.note) + "</span>" : "");
-        });
-      }
-      function drawButtons() {
-        function mk(el, list, cur, fn) {
-          el.innerHTML = "";
-          list.forEach(function (x) {
-            var b = document.createElement("button");
-            b.textContent = x;
-            if (x === cur) b.className = "on";
-            b.onclick = function () {
-              fn(x);
-            };
-            el.appendChild(b);
-          });
-        }
-        mk($("ivbar"), INTERVALS, S.interval, function (x) {
-          S.interval = x;
-          S.fit = true;
-          drawButtons();
-          buildChart();
-          loadBars();
-        });
-        mk($("rgbar"), RANGES, S.rng, function (x) {
-          S.rng = x;
-          S.fit = true;
-          drawButtons();
-          loadBars();
-        });
-      }
+      /* ---------------- price chart (Yahoo style) ---------------- */
+var YR = ["1D", "5D", "1M", "6M", "YTD", "1Y", "5Y", "Max"],
+  ych = null,
+  yser = null,
+  yprev = null,
+  yfirst = 0;
+S.yr = "1D";
+S.yfit = true;
+function buildY() {
+  if (ych) {
+    ych.remove();
+    ych = null;
+    yprev = null;
+  }
+  var L = LightweightCharts;
+  ych = L.createChart($("ychart"), {
+    autoSize: true,
+    layout: {
+      background: { type: "solid", color: "#12151a" },
+      textColor: "#8a93a0",
+      attributionLogo: false,
+    },
+    grid: {
+      vertLines: { visible: false },
+      horzLines: { color: "#1b2027" },
+    },
+    rightPriceScale: { borderColor: "#262b33" },
+    timeScale: {
+      borderColor: "#262b33",
+      timeVisible: true,
+      secondsVisible: false,
+      rightOffset: 6,
+      /* intraday labels: 12-hour Central ("1 PM"); bar times are already shifted to CT. Other types use the default. */
+      tickMarkFormatter: function (t, type) {
+        if (type < 3 || (S.yr !== "1D" && S.yr !== "5D") || typeof t !== "number") return null;
+        if (t <= yfirst) return ""; /* the first bar sits on the left edge: its label would clip */
+        var d = new Date(t * 1000), h = d.getUTCHours(), m = d.getUTCMinutes();
+        return (h % 12 || 12) + (m ? ":" + (m < 10 ? "0" : "") + m : "") + " " + (h < 12 ? "AM" : "PM");
+      },
+    },
+    localization: {
+      /* bar times arrive shifted to Central (intraday); the crosshair label says so */
+      timeFormatter: function (t) {
+        var intra = S.yr === "1D" || S.yr === "5D";
+        return new Date(t * 1000).toLocaleString("en-US", intra
+          ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }
+          : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) + (intra ? " CT" : "");
+      },
+    },
+  });
+  ych.subscribeCrosshairMove(function (p) {
+    var tip = $("ytip");
+    if (!p.time || !p.seriesData || !p.seriesData.get(yser)) {
+      tip.textContent = "";
+      return;
+    }
+    var v = p.seriesData.get(yser).value,
+      intra = S.yr === "1D" || S.yr === "5D",
+      o = intra
+        ? { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }
+        : { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
+    tip.textContent =
+      new Date(p.time * 1000).toLocaleString("en-US", o) + (intra ? " CT" : "") + "  $" + n(v);
+  });
+  yser = ych.addSeries(L.AreaSeries, {
+    lineWidth: 2,
+    priceLineVisible: false,
+  });
+}
+function drawYr() {
+  $("yrng").innerHTML = YR.map(function (x) {
+    return (
+      '<button type="button" data-yr="' +
+      x +
+      '"' +
+      (x === S.yr ? ' class="on"' : "") +
+      ">" +
+      x +
+      "</button>"
+    );
+  }).join("");
+}
+function loadChart() {
+  var rq = S.sym + "|" + S.yr;
+  return api("/api/chart?sym=" + S.sym + "&rng=" + S.yr).then(function (d) {
+    if (d.error) {
+      $("ychg").innerHTML = '<span class="err">' + esc(d.error) + "</span>";
+      return;
+    }
+    if (rq !== S.sym + "|" + S.yr) return;
+    if (!ych) buildY();
+    var up = d.change >= 0,
+      col = up ? "#26a69a" : "#ef5350",
+      rgb = up ? "38,166,154" : "239,83,80";
+    yser.applyOptions({
+      lineColor: col,
+      topColor: "rgba(" + rgb + ",0.30)",
+      bottomColor: "rgba(" + rgb + ",0.02)",
+    });
+    yfirst = d.pts.length ? d.pts[0][0] : 0;
+    yser.setData(
+      d.pts.map(function (p) {
+        return { time: p[0], value: p[1] };
+      }),
+    );
+    if (yprev) {
+      yser.removePriceLine(yprev);
+      yprev = null;
+    }
+    if (d.prev)
+      yprev = yser.createPriceLine({
+        price: d.prev,
+        color: "#8a93a0",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "Prev close",
+      });
+    ych.applyOptions({ timeScale: { timeVisible: d.intraday } });
+    if (S.yfit) {
+      ych.timeScale().fitContent();
+      S.yfit = false;
+    }
+    var sg = up ? "+" : "";
+    $("ychg").innerHTML =
+      '<b class="' +
+      (up ? "up" : "dn") +
+      '">' +
+      sg +
+      n(d.change) +
+      " (" +
+      sg +
+      n(d.pct) +
+      '%)</b> <span class="mut">' +
+      (S.yr === "1D" ? "today" : S.yr) +
+      "</span>";
+  });
+}
+var TVEX = {
+  NYQ: "NYSE",
+  NYSE: "NYSE",
+  NMS: "NASDAQ",
+  NGM: "NASDAQ",
+  NCM: "NASDAQ",
+  NasdaqGS: "NASDAQ",
+  NasdaqGM: "NASDAQ",
+  NasdaqCM: "NASDAQ",
+  Nasdaq: "NASDAQ",
+  PCX: "AMEX",
+  ASE: "AMEX",
+  "NYSE Arca": "AMEX",
+  AMEX: "AMEX",
+};
+function expandChart() {
+  var ex = TVEX[(S.q && S.q.exchange) || ""],
+    sym = (ex ? ex + ":" : "") + S.sym;
+  $("xtitle").textContent = S.sym + " - advanced chart (TradingView)";
+  $("xov").classList.remove("hide");
+  document.body.style.overflow = "hidden";
+  var b = $("xbody"),
+    wrap = document.createElement("div"),
+    inner = document.createElement("div"),
+    sc = document.createElement("script");
+  b.innerHTML = "";
+  wrap.className = "tradingview-widget-container";
+  wrap.style.cssText = "height:100%;width:100%";
+  inner.className = "tradingview-widget-container__widget";
+  inner.style.cssText = "height:100%;width:100%";
+  sc.src =
+    "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+  sc.async = true;
+  sc.text = JSON.stringify({
+    autosize: true,
+    symbol: sym,
+    interval: "D",
+    timezone: "America/Chicago",
+    theme: "dark",
+    style: "1",
+    locale: "en",
+    allow_symbol_change: true,
+    hide_side_toolbar: false,
+    withdateranges: true,
+    calendar: false,
+    support_host: "https://www.tradingview.com",
+  });
+  wrap.appendChild(inner);
+  wrap.appendChild(sc);
+  b.appendChild(wrap);
+}
+function closeX() {
+  $("xov").classList.add("hide");
+  $("xbody").innerHTML = "";
+  document.body.style.overflow = "";
+}
+$("yexp").onclick = expandChart;
+$("xclose").onclick = closeX;
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeX();
+});
 
-      /* ---------------- quote ---------------- */
+/* ---------------- candle chart + option overlays ---------------- */
+var KR = ["1D", "2D", "5D", "10D", "1M", "3M"],
+  KI = [
+    ["1m", "1 Minute"],
+    ["5m", "5 Minutes"],
+    ["15m", "15 Minutes"],
+    ["30m", "30 Minutes"],
+    ["1h", "1 Hour"],
+    ["1d", "1 Day"],
+  ],
+  KCOL = ["#4da3ff", "#f0b429", "#c678dd", "#56d4e0", "#ff8a65", "#9ccc65"],
+  K = {
+    rng: "1M",
+    iv: "30m",
+    log: false,
+    ext: false,
+    ov: true,
+    picks: {},
+    off: {},
+  },
+  KD = null,
+  KO = {},
+  kch = null,
+  kcan = null,
+  kvol = null,
+  kovA = null,
+  kovP = null,
+  kfit = true,
+  kfitTill = 0,
+  kseq = 0;
+try {
+  var ks = JSON.parse(localStorage.getItem("ms.kchart") || "null");
+  if (ks)
+    Object.keys(K).forEach(function (k) {
+      if (ks[k] !== undefined) K[k] = ks[k];
+    });
+} catch (e) {}
+function kSave() {
+  try {
+    localStorage.setItem("ms.kchart", JSON.stringify(K));
+  } catch (e) {}
+}
+function kIntra() {
+  return K.iv !== "1d";
+}
+function kTime(t, long) {
+  var o = kIntra()
+    ? {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }
+    : {
+        month: "2-digit",
+        day: "2-digit",
+        year: long ? "numeric" : undefined,
+        timeZone: "UTC",
+      };
+  return (
+    new Date(t * 1000).toLocaleString("en-US", o).replace(",", "") +
+    (kIntra() ? " CT" : "")
+  );
+}
+function buildK() {
+  var L = LightweightCharts;
+  kch = L.createChart($("kchart"), {
+    autoSize: true,
+    layout: {
+      background: { type: "solid", color: "#12151a" },
+      textColor: "#8a93a0",
+      attributionLogo: false,
+      panes: { separatorColor: "#3a414c", enableResize: false },
+    },
+    grid: { vertLines: { color: "#181c22" }, horzLines: { color: "#1b2027" } },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: "#262b33" },
+    leftPriceScale: { borderColor: "#262b33", visible: false },
+    timeScale: {
+      borderColor: "#262b33",
+      timeVisible: true,
+      secondsVisible: false,
+      rightOffset: 4,
+      tickMarkFormatter: function (t, type) {
+        if (type < 3 || typeof t !== "number") return null;
+        var d = new Date(t * 1000),
+          h = d.getUTCHours(),
+          m = d.getUTCMinutes();
+        return (
+          (h % 12 || 12) +
+          (m ? ":" + (m < 10 ? "0" : "") + m : "") +
+          " " +
+          (h < 12 ? "AM" : "PM")
+        );
+      },
+    },
+    localization: {
+      timeFormatter: function (t) {
+        return kTime(t, true);
+      },
+    },
+  });
+  kvol = kch.addSeries(
+    L.HistogramSeries,
+    {
+      priceFormat: { type: "volume" },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    },
+    0,
+  );
+  kovA = kch.addSeries(
+    L.HistogramSeries,
+    {
+      priceScaleId: "ov",
+      color: "rgba(77,163,255,0.55)",
+      priceFormat: { type: "volume" },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    },
+    0,
+  );
+  kovP = kch.addSeries(
+    L.HistogramSeries,
+    {
+      priceScaleId: "ov",
+      color: "rgba(240,180,41,0.75)",
+      priceFormat: { type: "volume" },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    },
+    0,
+  );
+  kch
+    .priceScale("ov", 0)
+    .applyOptions({ scaleMargins: { top: 0.1, bottom: 0 }, visible: false });
+  kcan = kch.addSeries(
+    L.CandlestickSeries,
+    {
+      upColor: "#26a69a",
+      downColor: "#ef5350",
+      borderVisible: false,
+      wickUpColor: "#26a69a",
+      wickDownColor: "#ef5350",
+      priceLineStyle: L.LineStyle.Dashed,
+      priceLineColor: "#d8dde4",
+    },
+    1,
+  );
+  kch.panes()[0].setStretchFactor(1);
+  kch.panes()[1].setStretchFactor(3);
+  kch.timeScale().subscribeSizeChange(function () {
+    if (Date.now() < kfitTill) kch.timeScale().fitContent();
+  });
+  kch.subscribeCrosshairMove(function (p) {
+    kTip(p && p.time ? p.time : null);
+  });
+}
+/* readout: OHLC + V of the hovered bar (else the last bar), plus each overlay's latest trade at or before it */
+function kTip(t) {
+  if (!KD || !KD.bars.length) return setHTML($("kTip"), "");
+  var b = null;
+  if (t != null)
+    b = KD.bars.filter(function (x) {
+      return x.t === t;
+    })[0];
+  if (!b) b = KD.bars[KD.bars.length - 1];
+  var h =
+    "<div>" +
+    esc(kTime(b.t)) +
+    ' <span class="mut">O</span> ' +
+    n(b.o) +
+    ' <span class="mut">H</span> ' +
+    n(b.h) +
+    ' <span class="mut">L</span> ' +
+    n(b.l) +
+    ' <span class="mut">C</span> <b class="' +
+    (b.c >= b.o ? "up" : "dn") +
+    '">' +
+    n(b.c) +
+    '</b> <span class="mut">V</span> ' +
+    big(b.v) +
+    "</div>";
+  var ov = KD.optvol.filter(function (x) {
+    return x[0] === b.t;
+  })[0];
+  if (K.ov && ov)
+    h +=
+      '<div><span class="mut">Opt vol ' +
+      esc(ov[3].slice(5)) +
+      (ov[4] ? " so far" : "") +
+      ':</span> <span style="color:#4da3ff">C ' +
+      big(ov[1]) +
+      '</span> <span style="color:#f0b429">P ' +
+      big(ov[2]) +
+      "</span></div>";
+  kList().forEach(function (c) {
+    var o = KO[c.occ];
+    if (!o || !o.d || K.off[c.occ] || !o.d.pts) return;
+    var pt = null;
+    o.d.pts.forEach(function (x) {
+      if (x[0] <= b.t) pt = x;
+    });
+    h +=
+      '<div><span style="color:' +
+      o.col +
+      '">' +
+      esc(kShort(c.label)) +
+      "</span> " +
+      (pt
+        ? n(pt[1]) +
+          (pt[2] === "d"
+            ? ' <span class="mut">(day close ' +
+              esc(kTime(pt[0]).slice(0, 5)) +
+              ")</span>"
+            : "")
+        : '<span class="mut">no trade yet</span>') +
+      "</div>";
+  });
+  setHTML($("kTip"), h);
+}
+function kShort(label) {
+  /* "GME 2026-11-20 26C" -> "11/20 26C" */
+  var m = /(\d{4})-(\d\d)-(\d\d) (\S+)$/.exec(label || "");
+  return m ? m[2] + "/" + m[3] + " " + m[4] : label;
+}
+/* overlay list: held + watched contracts from the server, then the ones picked here */
+function kList() {
+  var out = [],
+    seen = {};
+  (KD ? KD.contracts : []).forEach(function (c) {
+    seen[c.occ] = 1;
+    out.push({
+      occ: c.occ,
+      label: c.label,
+      held: c.held,
+      watch: !c.held,
+      pick: false,
+    });
+  });
+  (K.picks[S.sym] || []).forEach(function (occ) {
+    if (!seen[occ])
+      out.push({
+        occ: occ,
+        label: (KO[occ] && KO[occ].d && KO[occ].d.label) || occ,
+        pick: true,
+      });
+  });
+  return out;
+}
+function drawKbar() {
+  $("krng").innerHTML = KR.map(function (x) {
+    return (
+      '<button type="button" data-kr="' +
+      x +
+      '"' +
+      (x === K.rng ? ' class="on"' : "") +
+      ">" +
+      x +
+      "</button>"
+    );
+  }).join("");
+  $("kiv").innerHTML = KI.map(function (x) {
+    return (
+      '<option value="' +
+      x[0] +
+      '"' +
+      (x[0] === K.iv ? " selected" : "") +
+      ">" +
+      x[1] +
+      "</option>"
+    );
+  }).join("");
+  $("klog").classList.toggle("on", K.log);
+  $("kext").classList.toggle("on", K.ext);
+}
+function loadCandles() {
+  var q =
+      "sym=" +
+      S.sym +
+      "&rng=" +
+      K.rng +
+      "&iv=" +
+      K.iv +
+      "&ext=" +
+      (K.ext ? 1 : 0),
+    seq = ++kseq;
+  return api("/api/candles?" + q).then(function (d) {
+    if (seq !== kseq) return;
+    if (d.error) {
+      $("kErr").textContent = d.error;
+      /* never leave another symbol's bars under this symbol's error */
+      if (kch && KD && KD.sym !== S.sym) {
+        KD = null;
+        kcan.setData([]);
+        kvol.setData([]);
+        kDrawOv();
+        kDraw();
+      }
+      return;
+    }
+    $("kErr").textContent = "";
+    if (!kch) buildK();
+    if ($("kPick").open && KP && KP.sym !== d.sym) kLoadPick("");
+    KD = d;
+    kcan.setData(
+      d.bars.map(function (b) {
+        return { time: b.t, open: b.o, high: b.h, low: b.l, close: b.c };
+      }),
+    );
+    kvol.setData(
+      d.bars.map(function (b) {
+        return {
+          time: b.t,
+          value: b.v,
+          color: b.c >= b.o ? "rgba(38,166,154,0.6)" : "rgba(239,83,80,0.6)",
+        };
+      }),
+    );
+    kDrawOv();
+    kcan
+      .priceScale()
+      .applyOptions({
+        mode: K.log
+          ? LightweightCharts.PriceScaleMode.Logarithmic
+          : LightweightCharts.PriceScaleMode.Normal,
+      });
+    kch.applyOptions({ timeScale: { timeVisible: kIntra() } });
+    var fit = kfit;
+    kfit = false;
+    return Promise.all(
+      kList().map(function (c) {
+        return kLoadLine(c.occ, q, seq);
+      }),
+    ).then(function () {
+      if (seq !== kseq) return;
+      kDraw();
+      /* fit after kDraw; the left (option) axis settles its width over the next frames, so refit on each resize for 1.5 s */
+      if (fit) {
+        kfitTill = Date.now() + 1500;
+        kch.timeScale().fitContent();
+      }
+    });
+  });
+}
+function kLoadLine(occ, q, seq) {
+  return api("/api/optline?" + q + "&occ=" + encodeURIComponent(occ)).then(
+    function (d) {
+      if (seq !== kseq) return;
+      var o = KO[occ] || (KO[occ] = { col: null, ser: null, lines: [] });
+      o.d = d;
+    },
+  );
+}
+function kDrawOv() {
+  var on = K.ov && KD;
+  kovA.setData(
+    on
+      ? KD.optvol.map(function (x) {
+          return { time: x[0], value: x[1] + x[2] };
+        })
+      : [],
+  );
+  kovP.setData(
+    on
+      ? KD.optvol.map(function (x) {
+          return { time: x[0], value: x[2] };
+        })
+      : [],
+  );
+}
+/* draw each overlay: price line on the left axis, strike + breakeven lines on the stock axis */
+function kDraw() {
+  var L = LightweightCharts,
+    list = kList(),
+    any = false,
+    used = {};
+  list.forEach(function (c, i) {
+    var o = KO[c.occ];
+    if (!o) return;
+    used[c.occ] = 1;
+    o.col = KCOL[i % KCOL.length];
+    o.lines.forEach(function (l) {
+      kcan.removePriceLine(l);
+    });
+    o.lines = [];
+    var show = !K.off[c.occ] && o.d && !o.d.error && o.d.pts && o.d.pts.length;
+    if (!o.ser)
+      o.ser = kch.addSeries(
+        L.LineSeries,
+        {
+          priceScaleId: "left",
+          lineWidth: 2,
+          pointMarkersVisible: true,
+          pointMarkersRadius: 2,
+          priceLineVisible: false,
+        },
+        1,
+      );
+    o.ser.applyOptions({
+      color: o.col,
+      title: kShort(o.d && o.d.label ? o.d.label : c.label),
+      visible: !!show,
+    });
+    o.ser.setData(
+      show
+        ? o.d.pts.map(function (x) {
+            return { time: x[0], value: x[1] };
+          })
+        : [],
+    );
+    if (!show) return;
+    any = true;
+    var nm = kShort(o.d.label);
+    o.lines.push(
+      kcan.createPriceLine({
+        price: o.d.strike,
+        color: o.col,
+        lineWidth: 1,
+        lineStyle: L.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: nm + " strike",
+      }),
+    );
+    if (o.d.be != null)
+      o.lines.push(
+        kcan.createPriceLine({
+          price: o.d.be,
+          color: o.col,
+          lineWidth: 1,
+          lineStyle: L.LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: nm + " BE",
+        }),
+      );
+  });
+  Object.keys(KO).forEach(function (occ) {
+    if (used[occ]) return;
+    var o = KO[occ];
+    o.lines.forEach(function (l) {
+      kcan.removePriceLine(l);
+    });
+    if (o.ser) kch.removeSeries(o.ser);
+    delete KO[occ];
+  });
+  kch.applyOptions({ leftPriceScale: { visible: any } });
+  kLegend();
+  kTip(null);
+}
+function kLegend() {
+  var list = kList(),
+    h = "";
+  list.forEach(function (c) {
+    var o = KO[c.occ] || {},
+      d = o.d || {};
+    h +=
+      '<label class="kchip"><input type="checkbox" data-kon="' +
+      esc(c.occ) +
+      '"' +
+      (K.off[c.occ] ? "" : " checked") +
+      " />" +
+      '<span class="sw" style="background:' +
+      (o.col || "#8a93a0") +
+      '"></span><b>' +
+      esc(d.label || c.label) +
+      "</b>" +
+      (c.held
+        ? ' <span class="tag">held' +
+          (d.cost != null ? " @" + n(d.cost) : "") +
+          "</span>"
+        : c.watch
+          ? ' <span class="tag">watch</span>'
+          : "") +
+      (d.error
+        ? ' <span class="err">' + esc(d.error) + "</span>"
+        : " " +
+          (d.last != null ? n(d.last) : "n/a") +
+          ' <span class="' +
+          (d.chg_pct >= 0 ? "up" : "dn") +
+          '">' +
+          pct(d.chg_pct) +
+          "</span>" +
+          ' <span class="mut">K ' +
+          n(d.strike) +
+          (d.be != null
+            ? " BE " + n(d.be) + (d.be_basis === "mark" ? " (at mark)" : "")
+            : "") +
+          "</span>") +
+      (c.pick
+        ? ' <button type="button" class="today" data-krm="' +
+          esc(c.occ) +
+          '" title="Remove this overlay">x</button>'
+        : "") +
+      "</label>";
+  });
+  if (!list.length)
+    h +=
+      '<span class="note">No held or watched contracts for ' +
+      esc(S.sym) +
+      ". Add one from the chain below.</span>";
+  h +=
+    '<label class="kchip"><input type="checkbox" id="kov"' +
+    (K.ov ? " checked" : "") +
+    ' /><span class="sw" style="background:#4da3ff"></span><span class="sw" style="background:#f0b429"></span>Option volume C / P (daily)</label>';
+  setHTML($("kLeg"), h);
+  var ivs = { "1m": 1, "5m": 1, "15m": 1, "30m": 1, "1h": 1 };
+  var notes = [];
+  if (KD && KD.note) notes.push(KD.note);
+  if (list.length)
+    notes.push(
+      ivs[K.iv]
+        ? "Option prices: Yahoo trades only. Yahoo gives intraday option bars for the latest session only; earlier days show each day's last trade at that day's final bar (dots). Left axis."
+        : "Option prices: Yahoo daily last trade, trades only. Left axis.",
+    );
+  if (K.ov && KD)
+    notes.push(
+      "Option volume: daily call / put totals from the saved snapshots (" +
+        KD.snap_days +
+        " days) plus today's running total, at each day's final bar. Per-bar option volume is not available free.",
+    );
+  notes.push(
+    "Stock: Yahoo, " +
+      (K.ext ? "with" : "without") +
+      " extended hours, times in CT.",
+  );
+  setHTML(
+    $("kRes"),
+    notes
+      .map(function (x) {
+        return "<div>" + esc(x) + "</div>";
+      })
+      .join(""),
+  );
+}
+/* add-from-chain picker */
+var KP = null;
+function kLoadPick(exp) {
+  return api("/api/options?sym=" + S.sym + (exp ? "&exp=" + exp : "")).then(
+    function (d) {
+      if (d.error) {
+        $("kErr").textContent = d.error;
+        return;
+      }
+      KP = d;
+      $("kExp").innerHTML = d.exps
+        .map(function (e) {
+          return (
+            "<option" + (e === d.exp ? " selected" : "") + ">" + esc(e) + "</option>"
+          );
+        })
+        .join("");
+      $("kK").innerHTML = d.chain
+        .map(function (r) {
+          return (
+            '<option value="' +
+            r.k +
+            '"' +
+            (r.k === d.atm ? " selected" : "") +
+            ">" +
+            n(r.k) +
+            (r.k === d.atm ? " (ATM)" : "") +
+            "</option>"
+          );
+        })
+        .join("");
+    },
+  );
+}
+function kAdd() {
+  if (!KP || KP.sym !== S.sym) return kLoadPick("");
+  var k = Number($("kK").value),
+    cp = $("kCp").value,
+    r = KP.chain.filter(function (x) {
+      return x.k === k;
+    })[0],
+    row = r && r[cp];
+  if (!row) {
+    $("kErr").textContent =
+      "No " + (cp === "C" ? "call" : "put") + " at that strike.";
+    return;
+  }
+  var p = K.picks[S.sym] || (K.picks[S.sym] = []);
+  if (p.indexOf(row.occ) < 0) p.push(row.occ);
+  delete K.off[row.occ];
+  kSave();
+  loadCandles();
+}
+$("kbox").addEventListener("click", function (e) {
+  var t = e.target;
+  if (t.dataset.kr) {
+    K.rng = t.dataset.kr;
+    kfit = true;
+  } else if (t.id === "klog") K.log = !K.log;
+  else if (t.id === "kext") {
+    K.ext = !K.ext;
+    kfit = true;
+  } else if (t.dataset.krm) {
+    K.picks[S.sym] = (K.picks[S.sym] || []).filter(function (x) {
+      return x !== t.dataset.krm;
+    });
+    kSave();
+    return kDraw();
+  } else if (t.id === "kAdd") return kAdd();
+  else return;
+  kSave();
+  drawKbar();
+  loadCandles();
+});
+$("kbox").addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.id === "kiv") {
+    K.iv = t.value;
+    kfit = true;
+    kSave();
+    loadCandles();
+  } else if (t.id === "kExp") kLoadPick(t.value);
+  else if (t.id === "kov") {
+    K.ov = t.checked;
+    kSave();
+    kDrawOv();
+    kLegend();
+  } else if (t.dataset.kon) {
+    if (t.checked) delete K.off[t.dataset.kon];
+    else K.off[t.dataset.kon] = 1;
+    kSave();
+    kDraw();
+  }
+});
+$("kPick").addEventListener("toggle", function () {
+  if (this.open && (!KP || KP.sym !== S.sym)) kLoadPick("");
+});
+drawKbar();
+
+/* ---------------- holdings strip ---------------- */
+var HD = null,
+  FL = {},
+  AC = {};
+function usd2(x, sign) {
+  if (x == null || isNaN(x)) return "n/a";
+  return (x < 0 ? "-" : sign ? "+" : "") + "$" + n(Math.abs(x), 2);
+}
+function pct(x) {
+  return x == null || isNaN(x) ? "n/a" : (x >= 0 ? "+" : "") + n(x, 1) + "%";
+}
+function hc(l, v, cls) {
+  return (
+    '<span class="c ' + (cls || "") + '" data-l="' + l + '">' + v + "</span>"
+  );
+}
+function loadHold() {
+  return api("/api/holdings").then(function (d) {
+    if (d.error) {
+      $("hderr").textContent = d.error;
+      return;
+    }
+    $("hderr").textContent = "";
+    HD = d;
+    drawHold();
+  });
+}
+function drawHold() {
+  var d = HD,
+    h = "";
+  if (!d.items.length) {
+    setHTML(
+      $("hdout"),
+      '<div class="note">No holdings yet. Add one below.</div>',
+    );
+    return;
+  }
+  h +=
+    '<div class="hrow hhead"><span class="c-nm">Holding</span><span>Qty</span><span>Avg cost</span><span>Price</span><span>P/L $</span><span>P/L %</span><span>Delta $</span><span>Theta/day</span><span>DTE</span><span class="c-fl">Flags</span><span class="c-ac"></span></div>';
+  d.items.forEach(function (i) {
+    var btn =
+      '<span class="c-ac"><button type="button" class="today" data-edit="' +
+      i.id +
+      '">Edit</button> <span class="star on" data-pid="' +
+      i.id +
+      '" title="Remove">✕</span></span>';
+    if (i.error) {
+      h +=
+        '<div class="hrow"><span class="c-nm"><b>' +
+        esc(i.label) +
+        '</b></span><span class="err c-wide">' +
+        esc(i.error) +
+        "</span>" +
+        btn +
+        "</div>";
+      return;
+    }
+    var sh = i.kind === "share";
+    h +=
+      '<div class="hrow"><span class="c-nm"><b>' +
+      esc(i.label) +
+      "</b>" +
+      (i.lots > 1 ? ' <span class="note">' + i.lots + " lots</span>" : "") +
+      (i.target
+        ? ' <span class="note">target $' + n(i.target) + "</span>"
+        : "") +
+      "</span>" +
+      hc("Qty", n(i.qty, sh && i.qty % 1 ? 2 : 0)) +
+      hc("Avg cost", "$" + n(i.cost)) +
+      hc("Price (mid)", "$" + n(i.price) + (sh ? "" : '<div class="note">' + (i.bid == null ? "-" : n(i.bid)) + " x " + (i.ask == null ? "-" : n(i.ask)) + " bid x ask</div>")) +
+      hc("P/L $", usd2(i.pl, 1), plc(i.pl)) +
+      hc("P/L %", pct(i.pl_pct), plc(i.pl)) +
+      hc("Delta $", usd(i.delta_usd, 1)) +
+      hc("Theta/day", sh ? "-" : usd2(i.theta_day, 1), sh ? "" : "dn") +
+      hc("DTE", i.dte == null ? "-" : i.dte) +
+      '<span class="c-fl">' +
+      (i.flags.length
+        ? i.flags
+            .map(function (f) {
+              return '<span class="chip">' + esc(f) + "</span>";
+            })
+            .join("")
+        : '<span class="mut">-</span>') +
+      "</span>" +
+      btn +
+      "</div>";
+  });
+  var t = d.total;
+  h +=
+    '<div class="hrow htot"><span class="c-nm">Total</span><span class="c" data-l="Value">' +
+    usd(t.value) +
+    '</span><span></span><span></span><span class="c ' +
+    plc(t.pl) +
+    '" data-l="P/L $">' +
+    usd2(t.pl, 1) +
+    '</span><span></span><span class="c" data-l="Delta $">' +
+    usd(t.delta_usd, 1) +
+    '</span><span class="c dn" data-l="Theta/day">' +
+    usd2(t.theta_day, 1) +
+    '</span><span></span><span class="c-fl"></span><span class="c-ac"></span></div>';
+  setHTML($("hdout"), h);
+  setHTML($("hdnote"), fresh(d.feed));
+}
+function openEdit(id) {
+  var i = HD.items.filter(function (x) {
+      return x.id === id;
+    })[0],
+    opt = i.kind === "option";
+  $("hdedit").innerHTML =
+    '<form class="posform" id="edform" data-id="' +
+    id +
+    '"><b style="flex-basis:100%">Edit ' +
+    esc(i.label) +
+    "</b><label>" +
+    (opt ? "Contracts" : "Shares") +
+    '<input name="qty" type="number" min="0" step="' +
+    (opt ? 1 : "any") +
+    '" value="' +
+    i.qty +
+    '" /></label><label>Avg cost / share<input name="cost" type="number" min="0" step="0.01" value="' +
+    i.cost +
+    '" /></label><label>Target price<input name="target" type="number" min="0" step="0.5" value="' +
+    (i.target == null ? "" : i.target) +
+    '" /></label>' +
+    (opt
+      ? '<label>Target by<input name="by" type="date" style="text-transform:none" value="' +
+        (i.by || "") +
+        '" /></label>'
+      : "") +
+    '<button class="on" type="submit">Save</button><button type="button" data-ecancel="1">Cancel</button><span class="err" id="ederr"></span></form>';
+  $("hdedit").scrollIntoView({ block: "nearest" });
+}
+document.addEventListener("click", function (e) {
+  var t = e.target;
+  if (!t.dataset) return;
+  if (t.dataset.edit) openEdit(t.dataset.edit);
+  else if (t.dataset.ecancel) $("hdedit").innerHTML = "";
+  else if (t.dataset.yr) {
+    S.yr = t.dataset.yr;
+    S.yfit = true;
+    drawYr();
+    loadChart();
+  }
+});
+document.addEventListener("submit", function (e) {
+  if (e.target.id !== "edform") return;
+  e.preventDefault();
+  var f = e.target,
+    b = { id: f.dataset.id };
+  ["qty", "cost", "target", "by"].forEach(function (k) {
+    if (f.elements[k]) b[k] = f.elements[k].value;
+  });
+  apiFetch("/api/positions", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(b),
+  })
+    .then(function (r) {
+      return r.json();
+    })
+    .then(function (d) {
+      if (d.error) {
+        $("ederr").textContent = d.error;
+        return;
+      }
+      $("hdedit").innerHTML = "";
+      return Promise.all([loadHold(), loadAdv()]);
+    })
+    .catch(function () {
+      $("ederr").textContent = "Server not reachable.";
+    });
+});
+
+/* ---------------- options flow + accumulation ---------------- */
+function holdSyms() {
+  var s = [];
+  ((HD && HD.items) || []).forEach(function (i) {
+    if (s.indexOf(i.sym) < 0) s.push(i.sym);
+  });
+  if (s.indexOf(S.sym) < 0) s.push(S.sym);
+  return s;
+}
+function loadFlow() {
+  return Promise.all(
+    holdSyms().map(function (sym) {
+      return api("/api/flow?sym=" + sym).then(function (d) {
+        FL[sym] = d;
+      });
+    }),
+  ).then(drawFlow);
+}
+function oiList(a, up) {
+  if (!a.length) return '<div class="note">none</div>';
+  return (
+    "<ul>" +
+    a
+      .map(function (r) {
+        return (
+          "<li>" +
+          r.exp.slice(5) +
+          " " +
+          n(r.strike, r.strike % 1 ? 2 : 0) +
+          r.cp +
+          ' <b class="' +
+          (up ? "up" : "dn") +
+          '">' +
+          (r.d_oi > 0 ? "+" : "") +
+          n(r.d_oi, 0) +
+          '</b> <span class="mut">(OI ' +
+          big(r.oi) +
+          ")</span></li>"
+        );
+      })
+      .join("") +
+    "</ul>"
+  );
+}
+function flowCard(f) {
+  if (f.error)
+    return '<div class="pos"><div class="err">' + esc(f.error) + "</div></div>";
+  var r = f.iv_rank,
+    ivt =
+      r.rank != null
+        ? "IV rank " + n(r.rank, 0) + " (percentile " + n(r.pctl, 0) + ")"
+        : "IV rank: building history (" + r.n + "/" + r.need + " days)",
+    h =
+      '<div class="pos"><div class="ph"><b>' +
+      f.sym +
+      "</b> spot " +
+      n(f.spot) +
+      " | IV30 " +
+      n(f.iv30, 1) +
+      (f.iv30_chg == null
+        ? ""
+        : " (" + (f.iv30_chg >= 0 ? "+" : "") + n(f.iv30_chg, 1) + ")") +
+      " | " +
+      ivt +
+      ' ' +
+      fresh(f.feed) +
+      "</div>";
+  h +=
+    '<div class="flowsum">' +
+    card("Volume", big(f.vol)) +
+    card("Open interest", big(f.oi)) +
+    card("Vol / OI", n(f.vol_oi, 2)) +
+    card("Call / put volume", big(f.call_vol) + " / " + big(f.put_vol)) +
+    card("P/C (volume)", n(f.pc_vol, 2)) +
+    card("P/C (OI)", n(f.pc_oi, 2)) +
+    card(
+      "Call / put premium",
+      "$" + big(f.call_prem) + " / $" + big(f.put_prem),
+    ) +
+    card("P/C (premium)", n(f.pc_prem, 2)) +
+    card(
+      "Unusual activity",
+      f.unusual_n
+        ? '<span style="color:var(--warn)">' + f.unusual_n + " contracts</span>"
+        : "none",
+    ) +
+    "</div>";
+  h +=
+    '<div class="note">Unusual = volume above open interest and above 500 contracts (activity, not direction). Premium = volume x mid x 100.</div>';
+  h +=
+    '<div class="tw flowtbl"><table><tr><th style="text-align:left">Top by premium</th><th>Vol</th><th>OI</th><th>Vol/OI</th><th>OI chg</th><th>Premium</th><th class="xc">IV</th></tr>';
+  f.top.forEach(function (c) {
+    h +=
+      '<tr><td style="text-align:left">' +
+      (c.held ? "★ " : "") +
+      (c.unusual ? '<span class="chip">UNUSUAL</span>' : "") +
+      esc(c.label.replace(f.sym + " ", "")) +
+      "</td><td>" +
+      big(c.vol) +
+      "</td><td>" +
+      big(c.oi) +
+      "</td><td>" +
+      n(c.vol_oi, 2) +
+      "</td><td>" +
+      (c.d_oi == null ? "-" : (c.d_oi > 0 ? "+" : "") + n(c.d_oi, 0)) +
+      "</td><td>$" +
+      big(c.premium) +
+      '</td><td class="xc">' +
+      (c.iv ? n(c.iv * 100, 0) + "%" : "-") +
+      "</td></tr>";
+  });
+  h += "</table></div>";
+  if (f.oi_prev_date)
+    h +=
+      '<div class="two"><div><b>OI builds</b> <span class="mut">vs ' +
+      f.oi_prev_date +
+      "</span>" +
+      oiList(f.builds, true) +
+      "</div><div><b>OI drops</b>" +
+      oiList(f.drops, false) +
+      "</div></div>";
+  else
+    h +=
+      '<div class="note">OI change by strike needs a prior-day snapshot. ' +
+      f.snapshots +
+      " saved so far (one per weekday at 5:30 PM CT); it appears after the next trading day.</div>";
+  return h + "</div>";
+}
+function drawFlow() {
+  var h = holdSyms()
+    .map(function (s) {
+      return FL[s] ? flowCard(FL[s]) : "";
+    })
+    .join("");
+  setHTML($("flout"), h || '<div class="note">Loading...</div>');
+}
+function loadAccum() {
+  return Promise.all(
+    holdSyms().map(function (sym) {
+      return api("/api/accum?sym=" + sym).then(function (d) {
+        AC[sym] = d;
+      });
+    }),
+  ).then(drawAccum);
+}
+function spark(a) {
+  if (!a || a.length < 2) return "";
+  var lo = Math.min.apply(null, a),
+    hi = Math.max.apply(null, a),
+    w = 120,
+    hh = 22,
+    p = a
+      .map(function (v, i) {
+        return (
+          (i / (a.length - 1)) * w +
+          "," +
+          (hh - 2 - ((v - lo) / (hi - lo || 1)) * (hh - 4))
+        );
+      })
+      .join(" ");
+  return (
+    '<svg width="' +
+    w +
+    '" height="' +
+    hh +
+    '" style="vertical-align:middle"><polyline fill="none" stroke="#4da3ff" stroke-width="1.5" points="' +
+    p +
+    '"/></svg>'
+  );
+}
+function accRow(k, v, cls) {
+  return (
+    '<div class="r"><span>' +
+    k +
+    '</span><span class="' +
+    (cls || "") +
+    '">' +
+    v +
+    "</span></div>"
+  );
+}
+function accCard(a) {
+  if (a.error)
+    return '<div class="pos"><div class="err">' + esc(a.error) + "</div></div>";
+  var f = a.finra || {},
+    sg = function (x) {
+      return (x >= 0 ? "+" : "") + n(x, 2);
+    },
+    h =
+      '<div class="pos"><div class="ph"><b>' +
+      a.sym +
+      '</b> shares <span class="note">daily bars through ' +
+      a.date +
+      '</span></div><div class="stats">';
+  h += accRow(
+    "Volume vs 20d avg",
+    n(a.vol_x20, 2) + "x (" + big(a.vol) + " vs " + big(a.avg20) + ")",
+  );
+  h += accRow(
+    "Volume vs 50d avg",
+    n(a.vol_x50, 2) + "x (avg " + big(a.avg50) + ")",
+  );
+  h += accRow(
+    "OBV, 20 days",
+    a.obv_dir + " (" + sg(a.obv_chg20) + " avg-days of volume)",
+    a.obv_chg20 >= 0 ? "up" : "dn",
+  );
+  h += accRow(
+    "OBV vs price",
+    esc(a.divergence) + " (price " + pct(a.price_chg20) + ")",
+  );
+  h += accRow(
+    "A/D line, 20 days",
+    a.adl_dir + " (" + sg(a.adl_chg20) + " avg-days)",
+    a.adl_chg20 >= 0 ? "up" : "dn",
+  );
+  h += accRow(
+    "Chaikin money flow (20)",
+    sg(a.cmf20),
+    a.cmf20 >= 0 ? "up" : "dn",
+  );
+  h += accRow(
+    "Close vs 20d VWAP",
+    "$" + n(a.close) + " vs $" + n(a.vwap20) + " (" + pct(a.vs_vwap20) + ")",
+    a.vs_vwap20 >= 0 ? "up" : "dn",
+  );
+  h += accRow(
+    "VWAP today (1m)",
+    a.vwap_today == null ? "n/a" : "$" + n(a.vwap_today),
+  );
+  h += accRow(
+    "Up / down volume, 10d",
+    a.updown10 == null ? "n/a" : n(a.updown10, 2) + "x",
+    a.updown10 >= 1 ? "up" : "dn",
+  );
+  h += accRow(
+    "FINRA short volume",
+    f.latest
+      ? n(f.latest.ratio, 1) +
+          "% latest | 5d avg " +
+          n(f.mean5, 1) +
+          "% | 20d avg " +
+          n(f.mean20, 1) +
+          "% " +
+          spark(f.series)
+      : "n/a",
+  );
+  return h + "</div></div>";
+}
+function drawAccum() {
+  var h = holdSyms()
+    .map(function (s) {
+      return AC[s] ? accCard(AC[s]) : "";
+    })
+    .join("");
+  setHTML($("acout"), h || '<div class="note">Loading...</div>');
+}
+/* ---------------- quote ---------------- */
       function row(k, v, cls) {
         return (
           '<div class="r"><span>' +
@@ -1332,50 +2706,38 @@
           S.state = q.state;
           var cl = q.change >= 0 ? "up" : "dn";
           setHead(q);
-          $("qnote").textContent = "Yahoo, may lag ~15 min. As of " + q.asof;
+          setHTML($("qnote"), fresh(q.feed));
           var h = "";
-          h += row("Last", n(q.last));
-          h += row(
-            "Change",
-            (q.change >= 0 ? "+" : "") +
-              n(q.change) +
-              " / " +
-              (q.pct >= 0 ? "+" : "") +
-              n(q.pct) +
-              "%",
-            cl,
-          );
+          h += row("Previous close", n(q.prev));
+          h += row("Open", n(q.open));
+          h += row("Bid", q.bid ? n(q.bid) + (q.bid_size ? " x " + q.bid_size : "") : "n/a");
+          h += row("Ask", q.ask ? n(q.ask) + (q.ask_size ? " x " + q.ask_size : "") : "n/a");
           h +=
             '<div class="r full"><span>Day range</span><span>' +
             range(q.day_low, q.day_high, q.last) +
             "</span></div>";
           h +=
-            '<div class="r full"><span>52W range</span><span>' +
+            '<div class="r full"><span>52 week range</span><span>' +
             range(q.y_low, q.y_high, q.last) +
             "</span></div>";
           h += row("Volume", n(q.volume, 0));
+          h += row("Avg volume (3M)", n(q.avg90, 0));
           h += row("10-day avg vol", n(q.avg10, 0));
-          h += row("90-day avg vol", n(q.avg90, 0));
-          h += row(
-            "RVOL (pace-adj)",
-            q.rvol == null ? "n/a" : n(q.rvol, 2) + "x",
-          );
-          h += row("Prev close", n(q.prev));
-          h += row("VWAP (today 1m)", n(q.vwap, 4));
+          h += row("RVOL (pace-adj)", q.rvol == null ? "n/a" : n(q.rvol, 2) + "x");
           h += row("Market cap", q.mcap == null ? "n/a" : "$" + big(q.mcap));
+          h += row("Beta (5Y)", n(q.beta));
+          h += row("P/E (TTM)", n(q.pe));
+          h += row("EPS (TTM)", n(q.eps));
+          h += row("Earnings date", q.earnings || "n/a");
+          h += row("Ex-dividend", q.ex_div || "n/a");
+          h += row("VWAP (today 1m)", n(q.vwap, 4));
           h += row("Float", big(q.float));
           h += row("Shares out", n(q.shares_out, 0));
-          h += row("P/E", n(q.pe));
-          h += row("EPS", n(q.eps));
-          h += row(
-            "Short % float",
-            q.short_pct == null ? "n/a" : n(q.short_pct) + "%",
-          );
+          h += row("Short % float", q.short_pct == null ? "n/a" : n(q.short_pct) + "%");
           h += row("Shares short", big(q.shares_short));
           h += row("Prior shares short", big(q.shares_short_prior));
           h += row("Days to cover", n(q.days_to_cover));
           h += row("Short int. date", q.short_date || "n/a");
-          h += row("Earnings date", q.earnings || "n/a");
           h += row("Sector", esc(q.sector || "n/a"));
           h += row("Industry", esc(q.industry || "n/a"));
           h += row("Analyst", esc(q.analyst || "n/a"));
@@ -1409,10 +2771,7 @@
 
       /* ---------------- options ---------------- */
       var watching = {},
-        OD = null,
-        ochart = null,
-        oLine,
-        oVol;
+        OD = null;
       function mark(r) {
         if (!r) return null;
         if (r.bid > 0 && r.ask > 0) return (r.bid + r.ask) / 2;
@@ -1427,81 +2786,9 @@
           "</div></div>"
         );
       }
-      function buildOChart() {
-        S.ofit = false;
-        if (ochart) {
-          ochart.remove();
-          ochart = null;
-        }
-        var L = LightweightCharts;
-        ochart = L.createChart($("ochart"), {
-          autoSize: true,
-          layout: {
-            background: { type: "solid", color: "#12151a" },
-            textColor: "#8a93a0",
-            attributionLogo: false,
-          },
-          grid: {
-            vertLines: { color: "#161a20" },
-            horzLines: { color: "#161a20" },
-          },
-          rightPriceScale: { borderColor: "#262b33" },
-          timeScale: {
-            borderColor: "#262b33",
-            timeVisible: true,
-            secondsVisible: false,
-          },
-        });
-        oVol = ochart.addSeries(L.HistogramSeries, {
-          priceScaleId: "vol",
-          priceFormat: { type: "volume" },
-          priceLineVisible: false,
-          lastValueVisible: false,
-        });
-        ochart.priceScale("vol").applyOptions({
-          scaleMargins: { top: 0.75, bottom: 0 },
-          visible: false,
-        });
-        oLine = ochart.addSeries(L.LineSeries, {
-          color: "#4da3ff",
-          lineWidth: 2,
-          priceLineVisible: false,
-        });
-      }
-      function loadOChart() {
-        return api("/api/bars?sym=" + S.sym + "&interval=15m&rng=5D").then(
-          function (d) {
-            if (d.error) {
-              $("ochartnote").textContent = d.error;
-              return;
-            }
-            if (!ochart) buildOChart();
-            oLine.setData(
-              d.bars.map(function (x) {
-                return { time: x.t, value: x.c };
-              }),
-            );
-            oVol.setData(
-              d.bars.map(function (x) {
-                return {
-                  time: x.t,
-                  value: x.v,
-                  color:
-                    x.c >= x.o ? "rgba(38,166,154,0.5)" : "rgba(239,83,80,0.5)",
-                };
-              }),
-            );
-            if (!S.ofit) {
-              ochart.timeScale().fitContent();
-              S.ofit = true;
-            }
-            $("ochartnote").textContent =
-              "Last 5 days, 15-minute price line with volume. Yahoo bars, may lag ~15 min.";
-          },
-        );
-      }
       function setHead(q) {
         S.q = q;
+        setHTML($("yfresh"), "<b>$" + n(q.last) + "</b> " + fresh(q.feed));
         var cl = q.change >= 0 ? "up" : "dn";
         setHTML(
           $("hdrt"),
@@ -1956,8 +3243,7 @@
           $("oerr").textContent = "";
           S.exp = d.exp;
           OD = d;
-          $("onote").textContent =
-            d.source + ", delayed ~15 min (as of " + d.asof + ")";
+          setHTML($("onote"), fresh(d.feed) || esc(d.source + " (as of " + d.asof + ")"));
           var sel = $("expsel");
           if (
             sel.dataset.sym !== S.sym ||
@@ -2274,16 +3560,16 @@
         h += "</div>";
         h +=
           '<h4>Hold: profit or loss at expiry by stock price</h4><div class="tw"><table><tr><th>Stock move</th>';
-        hd.ladder.forEach(function (l) {
-          h += "<th>" + (l.pct > 0 ? "+" : "") + l.pct + "%</th>";
+        hd.ladder.forEach(function (l, li) {
+          h += "<th" + (li % 2 ? ' class="xc"' : "") + ">" + (l.pct > 0 ? "+" : "") + l.pct + "%</th>";
         });
         h += '</tr><tr><td style="text-align:left">Stock price</td>';
-        hd.ladder.forEach(function (l) {
-          h += "<td>$" + n(l.S) + "</td>";
+        hd.ladder.forEach(function (l, li) {
+          h += "<td" + (li % 2 ? ' class="xc"' : "") + ">$" + n(l.S) + "</td>";
         });
         h += '</tr><tr><td style="text-align:left">P/L</td>';
-        hd.ladder.forEach(function (l) {
-          h += '<td class="' + plc(l.pl) + '">' + usd(l.pl, 1) + "</td>";
+        hd.ladder.forEach(function (l, li) {
+          h += '<td class="' + plc(l.pl) + (li % 2 ? " xc" : "") + '">' + usd(l.pl, 1) + "</td>";
         });
         h += "</tr></table></div>";
         var rf = (S.rollf || {})[a.id] || "best",
@@ -2339,7 +3625,7 @@
             '<div class="note">No usable roll candidates (no other expirations with prices).</div>';
         else {
           h +=
-            '<div class="tw"><table><tr><th style="text-align:left">Roll to</th><th>Type</th><th>Net</th><th>New breakeven</th><th>Delta</th><th>Theta/day</th><th>Chance profit</th><th>Days added</th><th></th>' +
+            '<div class="tw"><table><tr><th style="text-align:left">Roll to</th><th class="xc">Type</th><th>Net</th><th class="xc">New breakeven</th><th class="xc">Delta</th><th class="xc">Theta/day</th><th>Chance profit</th><th class="xc">Days added</th><th></th>' +
             (tm ? "<th>P/L at target</th>" : "") +
             "</tr>";
           list.forEach(function (r) {
@@ -2349,20 +3635,20 @@
               " " +
               n(r.strike, r.strike % 1 ? 2 : 0) +
               p.cp +
-              "</td><td>" +
+              '</td><td class="xc">' +
               esc(r.kind) +
               "</td><td>" +
               (r.net >= 0 ? "debit " : "credit ") +
               usd(Math.abs(r.net)) +
-              "</td><td>$" +
+              '</td><td class="xc">$' +
               n(r.new_be) +
-              "</td><td>" +
+              '</td><td class="xc">' +
               n(r.delta, 2) +
-              "</td><td>" +
+              '</td><td class="xc">' +
               usd(r.theta_day, 1) +
               "</td><td>" +
               n(r.pop * 100, 0) +
-              "%</td><td>" +
+              '%</td><td class="xc">' +
               r.days_added +
               '</td><td style="white-space:nowrap"><button type="button" class="today" data-tk="roll|' +
               a.id +
@@ -2941,32 +4227,73 @@
           })
           .then(sums);
       };
+      function syncKind() {
+        var sh = $("pKind").value === "share";
+        Array.prototype.forEach.call(
+          document.querySelectorAll("#posform .optf"),
+          function (el) {
+            el.style.display = sh ? "none" : "";
+          },
+        );
+        $("pNLab").textContent = sh ? "Shares" : "Contracts";
+        $("pN").step = sh ? "any" : "1";
+      }
+      $("pKind").onchange = syncKind;
       $("posform").onsubmit = function (e) {
         e.preventDefault();
+        var btn = $("posform").querySelector('button[type="submit"]');
+        if (btn.disabled) return;
+        btn.disabled = true;
         $("perr").textContent = "";
+        $("perr").className = "err";
+        var sh = $("pKind").value === "share",
+          body = sh
+            ? {
+                kind: "share",
+                sym: $("pSym").value,
+                qty: $("pN").value,
+                cost: $("pCost").value,
+                target: $("pT").value,
+              }
+            : {
+                kind: "option",
+                sym: $("pSym").value,
+                cp: $("pCp").value,
+                strike: $("pK").value,
+                exp: $("pExp").value,
+                contracts: $("pN").value,
+                cost: $("pCost").value,
+                target: $("pT").value,
+                by: $("pBy").value,
+              };
         apiFetch("/api/positions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sym: $("pSym").value,
-            cp: $("pCp").value,
-            strike: $("pK").value,
-            exp: $("pExp").value,
-            contracts: $("pN").value,
-            cost: $("pCost").value,
-            target: $("pT").value,
-            by: $("pBy").value,
-          }),
+          body: JSON.stringify(body),
         })
           .then(function (r) {
             return r.json();
           })
           .then(function (d) {
-            if (d.error) $("perr").textContent = d.error;
-            else loadAdv();
+            if (d.error) {
+              $("perr").textContent = d.error;
+              return;
+            }
+            ["pK", "pCost", "pT", "pBy"].forEach(function (k) {
+              $(k).value = "";
+            });
+            $("pN").value = 1;
+            $("perr").className = "note";
+            $("perr").textContent = d.merged
+              ? "Merged into the existing holding (quantity added, average cost updated)."
+              : "Added.";
+            return Promise.all([loadHold(), loadAdv()]);
           })
           .catch(function () {
             $("perr").textContent = "Server not reachable.";
+          })
+          .then(function () {
+            btn.disabled = false;
           });
       };
       function loadWatch() {
@@ -3105,6 +4432,9 @@
           // grid cell: open that expiration in the chain, jump to the strike, fill the position form
           var gk = t.dataset.gk;
           S.exp = t.dataset.ge;
+          $("pKind").value = "option";
+          syncKind();
+          $("addBox").open = true;
           $("pExp").value = t.dataset.ge;
           $("pK").value = gk;
           $("pCp").value = S.gside;
@@ -3115,9 +4445,7 @@
             );
             if (!row) return;
             row.closest(".panel").scrollIntoView({ behavior: "smooth" });
-            var box = row.closest(".tw");
-            box.scrollTop =
-              row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2;
+            row.scrollIntoView({ block: "center" });
             row.classList.add("flash");
             setTimeout(function () {
               row.classList.remove("flash");
@@ -3142,15 +4470,15 @@
         } else if (t.dataset && t.dataset.pid) {
           apiFetch("/api/positions?id=" + encodeURIComponent(t.dataset.pid), {
             method: "DELETE",
-          }).then(loadAdv);
+          }).then(function () {
+            return Promise.all([loadAdv(), loadHold()]);
+          });
         } else if (t.dataset && t.dataset.k && t.classList.contains("hit")) {
           var tr = document.getElementById(
             "k" + String(t.dataset.k).replace(".", "_"),
           );
           if (tr) {
-            var box = tr.closest(".tw");
-            box.scrollTop =
-              tr.offsetTop - box.clientHeight / 2 + tr.offsetHeight / 2;
+            tr.scrollIntoView({ block: "center" });
             tr.classList.add("flash");
             setTimeout(function () {
               tr.classList.remove("flash");
@@ -3172,7 +4500,7 @@
         clearTimeout(rsz);
         rsz = setTimeout(function () {
           lastW = document.documentElement.clientWidth;
-          if (S.tab !== "O" || !OD) return;
+          if (!OD) return;
           renderOptions();
           drawAdv();
           if (S.plan) setHTML($("plout"), renderPlan(S.plan));
@@ -3196,14 +4524,17 @@
 
       /* ---------------- control ---------------- */
       function refresh() {
-        if (S.tab === "Q") return Promise.all([loadQuote(), loadBars()]);
         return Promise.all([
           loadOptions(),
           loadWatch(),
           loadQuote(),
           loadAdv(),
-          loadOChart(),
+          loadChart(),
+          loadCandles(),
           loadPaper(),
+          loadHold().then(function () {
+            return Promise.all([loadFlow(), loadAccum()]);
+          }),
         ]);
       }
       function schedule() {
@@ -3212,38 +4543,18 @@
           function () {
             refresh().then(schedule, schedule);
           },
-          S.state === "regular" ? 15000 : 60000,
+          S.state === "regular" ? 60000 : 300000,
         );
       }
-      function setTab(t) {
-        S.tab = t;
-        $("vQ").classList.toggle("hide", t !== "Q");
-        $("vO").classList.toggle("hide", t !== "O");
-        $("tabQ").className = t === "Q" ? "on" : "";
-        $("tabO").className = t === "O" ? "on" : "";
-        if (t === "Q") {
-          buildChart();
-          S.fit = true;
-        } else buildOChart();
-        refresh().then(schedule, schedule);
-      }
-      $("tabQ").onclick = function () {
-        setTab("Q");
-      };
-      $("tabO").onclick = function () {
-        setTab("O");
-      };
       $("symform").onsubmit = function (e) {
         e.preventDefault();
         S.sym = $("sym").value.trim().toUpperCase() || "GME";
         S.exp = "";
-        S.fit = true;
+        S.yfit = true;
+        kfit = true;
         setHTML($("stats"), "");
         $("finra").textContent = "loading";
-        if (S.tab === "Q") {
-          buildChart();
-          loadFinra();
-        } else buildOChart();
+        loadFinra();
         $("pSym").value = S.sym;
         refresh().then(schedule, schedule);
       };
@@ -3883,7 +5194,7 @@
         sh.appendChild(title);
         sh.appendChild(ss);
         box.appendChild(sb);
-        box.classList.toggle("shut", !!COL[key]);
+        box.classList.toggle("shut", COL[key] === undefined ? !!DEFSHUT[key] : !!COL[key]);
         SEC[key] = { box: box, ss: ss };
         sh.onclick = function (e) {
           if (e.target.closest("select,button,input,a")) return;
@@ -3893,45 +5204,32 @@
       function setSec(key, shut) {
         var b = SEC[key].box;
         b.classList.toggle("shut", shut);
-        if (shut) COL[key] = 1;
-        else delete COL[key];
+        COL[key] = shut ? 1 : 0;
         saveCol();
-        if (!shut) refit();
+        if (!shut) {
+          refit();
+          if (key === "chain" || key === "grid") refit();
+        }
       }
-      function setPx(shut) {
-        document.body.classList.toggle("pxc", shut);
-        if (shut) COL.px = 1;
-        else delete COL.px;
-        saveCol();
-        if (!shut)
-          setTimeout(function () {
-            if (ochart && S.tab === "O") ochart.timeScale().fitContent();
-            if (chart && S.tab === "Q") chart.timeScale().fitContent();
-          }, 60);
-      }
-      $("hdrq").onclick = function () {
-        setPx(!document.body.classList.contains("pxc"));
-      };
-      if (COL.px) document.body.classList.add("pxc");
-      var ps = document.querySelectorAll(
-        "#vQ .side .panel, #vO > .panel:not(.ohead)",
-      );
-      var keys = ["qstats", "finra", "grid", "chain", "adv", "watch", "paper"];
-      Array.prototype.forEach.call(ps, function (box, i) {
-        mkSec(box, keys[i], box.querySelector(":scope > h3"));
+      var DEFSHUT = { plan: 1, paper: 1 };
+      [
+        ["hold", "sHold"], ["flow", "sFlow"], ["accum", "sAccum"], ["qstats", "pQuote"], ["finra", "pFinra"],
+        ["adv", "advisor"], ["chain", "sChain"], ["grid", "pGrid"], ["watch", "pWatch"], ["paper", "paperPanel"],
+      ].forEach(function (k) {
+        mkSec($(k[1]), k[0], $(k[1]).querySelector(":scope > h3"));
       });
       mkSec($("planner"), "plan", $("planner").querySelector(":scope > h4"));
-      /* "How this works": open the first time; closed state is saved in ms_collapsed */
-      $("rtBox").open = !COL.rtime;
+      /* help blocks start closed; open state is saved in ms_collapsed */
+      $("rtBox").open = !!COL.rtimeOpen;
       $("rtBox").ontoggle = function () {
-        if (this.open) delete COL.rtime;
-        else COL.rtime = 1;
+        if (this.open) COL.rtimeOpen = 1;
+        else delete COL.rtimeOpen;
         saveCol();
       };
-      $("plHow").open = !COL.planhow;
+      $("plHow").open = !!COL.planhowOpen;
       $("plHow").ontoggle = function () {
-        if (this.open) delete COL.planhow;
-        else COL.planhow = 1;
+        if (this.open) COL.planhowOpen = 1;
+        else delete COL.planhowOpen;
         saveCol();
       };
       function setTxt(el, t) {
@@ -3988,6 +5286,17 @@
               n(d.spot),
           );
         }
+        if (HD)
+          setTxt(
+            SEC.hold.ss,
+            HD.items.length + " holdings | P/L " + usd2(HD.total.pl, 1) + " | delta $" + n(HD.total.delta_usd, 0) + " | theta " + usd2(HD.total.theta_day, 1) + "/day",
+          );
+        var f0 = FL[S.sym];
+        if (f0 && !f0.error)
+          setTxt(SEC.flow.ss, S.sym + " P/C " + n(f0.pc_vol, 2) + " | IV30 " + n(f0.iv30, 1) + " | unusual " + f0.unusual_n);
+        var a0 = AC[S.sym];
+        if (a0 && !a0.error)
+          setTxt(SEC.accum.ss, S.sym + " vol " + n(a0.vol_x20, 2) + "x 20d | OBV " + a0.obv_dir + " | CMF " + n(a0.cmf20, 2));
         var ok = ADV.filter(function (a) {
           return !a.error && a.ranking && a.ranking.length;
         });
@@ -4024,6 +5333,9 @@
         "loadQuote",
         "loadAdv",
         "loadPaper",
+        "loadHold",
+        "loadFlow",
+        "loadAccum",
       ].forEach(function (nm) {
         var f = window[nm];
         window[nm] = function () {
@@ -4038,14 +5350,18 @@
         };
       });
       new ResizeObserver(function () {
-        document.documentElement.style.setProperty(
-          "--hh",
-          document.querySelector("header").offsetHeight + "px",
-        );
+        var st = document.documentElement.style;
+        st.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+        st.setProperty("--sh", $("stick").offsetHeight + "px");
       }).observe(document.querySelector("header"));
-      drawButtons();
+      new ResizeObserver(function () {
+        document.documentElement.style.setProperty("--sh", $("stick").offsetHeight + "px");
+      }).observe($("stick"));
+      drawYr();
+      syncKind();
       loadFinra();
-      setTab("O");
+      buildY();
+      refresh().then(schedule, schedule);
     </script>
   </body>
 </html>
