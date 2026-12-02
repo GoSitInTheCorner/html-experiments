@@ -1909,6 +1909,38 @@ body[data-view="positions"] #vBook {
   background: #16263a;
   font-weight: 600;
 }
+.b13sc {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 16px;
+  margin: 8px 0;
+}
+.b13sc label {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+}
+.b13sc b {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+.b13sc input[type="range"] {
+  width: 100%;
+  height: 30px;
+  margin: 2px 0 0;
+}
+#p6Roll .b13h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#p6Roll tr.b13fl td {
+  background: #14261f;
+}
+#p6Roll .chip {
+  margin-left: 4px;
+}
 @media (max-width: 600px) {
   #p6Exp {
     width: 130px;
@@ -10570,12 +10602,20 @@ function hdrSync() {
     '<div class="err" id="p6Err"></div>' +
     '<div class="f4sum" id="p6Sum"></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div>' +
-    '<div id="p6Rules"></div>' +
+    '<div id="p6Rules"></div><div id="p6Roll"></div>' +
     '<h4 id="p6BEH" class="hide">Greeks by expiration</h4><div class="tw"><table class="f4tbl" id="p6BE"></table></div><div class="f4exp" id="p6All"></div>' +
     '<h4 id="p6WhH"></h4><div class="note" id="p6WhN"></div>' +
     '<div class="tw"><table class="f4tbl b6grid" id="p6Wh"></table></div>' +
+    '<div id="p6ScW" class="hide"><h4>Scenario: stock move, time and IV on the whole book <span class="note" id="p6ScN"></span></h4>' +
+    '<div class="b13sc">' +
+    '<label>Stock move <b id="scMv">0%</b><input type="range" id="scM" min="-50" max="50" step="1" value="0" /></label>' +
+    '<label>Days ahead <b id="scDv">today</b><input type="range" id="scD" min="0" max="30" step="1" value="0" /></label>' +
+    '<label>IV change <b id="scIv">0 pts</b><input type="range" id="scI" min="-50" max="100" step="1" value="0" /></label>' +
+    '</div><div class="err" id="p6ScE"></div><div><button type="button" id="scRst">Reset sliders</button></div>' +
+    '<div class="f4sum" id="p6ScS"></div><div id="p6ScC"></div>' +
+    '<div class="tw"><table class="l3card f4tbl" id="p6ScT"></table></div></div>' +
     '<h4 id="p6CTH">Closed trades <span class="note" id="p6CTN"></span></h4>' +
-    '<div class="f4sum" id="p6CSum"></div>' +
+    '<div class="f4sum" id="p6CSum"></div><div id="p6CC"></div><div class="tw"><table class="f4tbl" id="p6CBy"></table></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6CT"></table></div>' +
     '<h4 id="p6FH">Add a position</h4>' +
     '<form class="f4form b6form" id="p6Form" autocomplete="off">' +
@@ -10594,6 +10634,9 @@ function hdrSync() {
     "<p><b>Sold legs.</b> Set Side to Sell for an option you sold (short). Enter the premium you received per share as the entry. P/L = credit minus the cost to buy it back, so a falling mark is a gain. Its Greeks flip sign (a sold call has negative delta and positive theta). Builder loads a sold leg as a sell. Each sold leg gets a rule check (close, roll or hold) under the table and in the Position advisor: fixed rules, not advice.</p>" +
     "<p><b>Short stock.</b> Set Kind to Stock and Side to Sell. Enter the price you sold at as the entry. P/L = (entry - price) x shares, delta is negative, Builder loads it as a sell-stock leg.</p>" +
     "<p><b>Closed trades.</b> Close asks for your exit price per share (the box starts at the mark; clear it to use the mark). The close is saved to data\\closed-trades.json with entry, exit, P/L and days held. Win rate counts a trade as a win when P/L is above 0. Days held counts from when the position was added here; older entries show a dash.</p>" +
+    "<p><b>Roll pricing.</b> Tap Roll on an option row. It prices closing that leg and opening the same type (call or put) on each of the next 4 expirations (up to 100 days past this one), at the same strike and 2 listed strikes either side. Net = new premium minus the cost to close, per share and for all contracts; plus = you take a credit. Mid uses the middle of bid and ask; Natural pays the ask and takes the bid (live quotes only). Delta is Black-Scholes at that contract's own IV; Chance OTM = 1 minus |delta|, a rough odds the option expires worthless. $/extra day = net credit divided by the days you add. The green mark on a sold leg means: credit, and delta no higher than now. Fixed screen, not advice; fees and assignment not counted.</p>" +
+    "<p><b>Scenario.</b> Three sliders reprice the whole book: stock move (every ticker moves the same %), days ahead, and IV change in points (all legs). Options use Black-Scholes at each leg's own IV plus the shift (never under 3%), and intrinsic value after expiry. The chart shows book P/L against entry for moves from -30% to +30%: dashed = today, solid = your slider date and IV. No fees, no spreads, no dividends.</p>" +
+    "<p><b>Closed trades chart.</b> Running total P/L in the order you closed trades. Drawdown = the biggest drop from the highest running total.</p>" +
     "<p><b>Greeks by expiration</b> adds the dollar Greeks of every leg that expires on the same date, across all tickers; stock shares are listed on their own row (delta only).</p>" +
     "<p><b>Entry price</b> is per share: an option bought at 1.50 cost $150 per contract. Stock: your average price per share.</p>" +
     "<p><b>Mark</b>: the bid/ask midpoint while the market quotes; market closed: the 5:30 PM snapshot price (CLOSE), else the last trade (LAST). Quotes are about 15 minutes delayed.</p>" +
@@ -10632,12 +10675,82 @@ function b6item(id) {
     })[0]
   );
 }
+/* layer 13: running total P/L of closed trades (curve from /api/closed) */
+function b6curve(cv) {
+  var pts = (cv && cv.pts) || [],
+    el = $("p6CC");
+  if (pts.length < 2) {
+    setHTML(el, pts.length ? '<div class="note">Close one more trade to draw the running P/L chart.</div>' : "");
+  } else {
+    var ys = [0].concat(
+        pts.map(function (q) {
+          return q.cum;
+        }),
+      ),
+      lo = Math.min.apply(null, ys),
+      hi = Math.max.apply(null, ys),
+      pad = (hi - lo || 1) * 0.08;
+    el.innerHTML =
+      '<h4>Running P/L of closed trades</h4><div class="lgd">' +
+      lgdS([["#26a69a", "total after each close"]]) +
+      "</div>" +
+      lineSvg({
+        w: l2w(el),
+        h: innerWidth < 600 ? 190 : 230,
+        xmin: 0,
+        xmax: pts.length,
+        ymin: lo - pad,
+        ymax: hi + pad,
+        xticks: niceTicks(0, pts.length, 5).filter(function (v) {
+          return v === Math.round(v);
+        }),
+        xfmt: function (v) {
+          return v ? "#" + v : "start";
+        },
+        yfmt: b6ax,
+        hl: [{ y: 0, c: "#8a93a0" }],
+        series: [
+          {
+            c: pts[pts.length - 1].cum >= 0 ? "#26a69a" : "#ef5350",
+            w: 2,
+            dots: pts.length <= 40,
+            pts: [[0, 0]].concat(
+              pts.map(function (q, i) {
+                return [i + 1, q.cum, "#" + (i + 1) + " " + q.closed + " " + q.label + ": " + b6d(q.pl, 0) + ", total " + b6d(q.cum, 0)];
+              }),
+            ),
+          },
+        ],
+      });
+  }
+  var by = (cv && cv.by_sym) || [];
+  setHTML(
+    $("p6CBy"),
+    by.length < 2
+      ? ""
+      : '<tr class="hd"><th>Ticker</th><th>Trades</th><th>Win rate</th><th>P/L</th></tr>' +
+          by
+            .map(function (b) {
+              return (
+                '<tr><td class="ek">' + esc(b.sym) + "</td><td>" + b.n + "</td><td>" + n((b.wins / b.n) * 100, 0) + '%</td><td class="' + b6c(b.pl) + '">' + b6d(b.pl) + "</td></tr>"
+              );
+            })
+            .join(""),
+  );
+}
+/* chart axis dollars: -$1.2k, $350 */
+function b6ax(v) {
+  var a = Math.abs(v);
+  return (v < 0 ? "-$" : "$") + (a >= 1000 ? n(a / 1000, a >= 10000 ? 0 : 1) + "k" : n(a, 0));
+}
 function b6closed() {
   return api("/api/closed").then(function (d) {
     var st = d.stats,
       tr = d.trades || [];
     $("p6CTH").classList.toggle("hide", !tr.length);
     if (!tr.length || !st) {
+      setHTML($("p6CC"), "");
+      setHTML($("p6CBy"), "");
       setHTML($("p6CSum"), "");
       setHTML($("p6CT"), "");
       return;
@@ -10651,8 +10764,10 @@ function b6closed() {
       c("Win rate", st.win_rate == null ? "n/a" : n(st.win_rate, 0) + "%", st.wins + " won / " + st.losses + " lost" + (st.flat ? " / " + st.flat + " flat" : "")) +
         c("Total P/L", '<span class="' + b6c(st.total_pl) + '">' + b6d(st.total_pl) + "</span>", "all counted trades") +
         c("Average win", st.avg_win == null ? "n/a" : '<span class="up">' + b6d(st.avg_win) + "</span>", "per winning trade") +
-        c("Average loss", st.avg_loss == null ? "n/a" : '<span class="dn">' + b6d(st.avg_loss) + "</span>", "per losing trade" + (st.avg_days == null ? "" : " \u00b7 avg " + n(st.avg_days, 1) + " days held")),
+        c("Average loss", st.avg_loss == null ? "n/a" : '<span class="dn">' + b6d(st.avg_loss) + "</span>", "per losing trade" + (st.avg_days == null ? "" : " \u00b7 avg " + n(st.avg_days, 1) + " days held")) +
+        (d.curve && d.curve.pts.length ? c("Max drawdown", '<span class="' + (d.curve.max_dd > 0 ? "dn" : "") + '">' + (d.curve.max_dd > 0 ? "-$" + n(d.curve.max_dd, 0) : "$0") + "</span>", "from the high of " + b6d(d.curve.peak, 0)) : ""),
     );
+    b6curve(d.curve);
     setHTML(
       $("p6CT"),
       '<tr class="hd"><th>Position</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Days held</th><th>Closed</th></tr>' +
@@ -10760,6 +10875,8 @@ function b6draw() {
     setHTML($("p6WhH"), "");
     setHTML($("p6WhN"), "");
     setHTML($("p6Wh"), "");
+    $("p6ScW").classList.add("hide");
+    setHTML($("p6Roll"), "");
     setHTML(
       $("p6Sum"),
       '<div class="note">No positions yet. Add one below: kind, symbol, and for an option the type, strike and expiry; then quantity and entry price.</div>',
@@ -10776,6 +10893,7 @@ function b6draw() {
           (i.error
             ? ""
             : '<button type="button" data-bd="' + esc(i.id) + '">Builder</button>' +
+              (i.kind === "option" ? '<button type="button" data-rl="' + esc(i.id) + '">Roll</button>' : "") +
               '<button type="button" data-ed="' + esc(i.id) + '">Edit</button>') +
           '<button type="button" data-cl="' +
           esc(i.id) +
@@ -11005,6 +11123,7 @@ function b6grid() {
       "</tr>";
   });
   setHTML($("p6Wh"), h);
+  b6sc();
 }
 function b6kind() {
   var o = $("p6Kind").value === "option";
@@ -11192,10 +11311,10 @@ $("p6All").addEventListener("click", function (e) {
     );
 });
 $("p6Tbl").addEventListener("click", function (e) {
-  var b = e.target.closest("button[data-ed],button[data-cl],button[data-bd]");
+  var b = e.target.closest("button[data-ed],button[data-cl],button[data-bd],button[data-rl]");
   if (b) {
-    var it = b6item(b.dataset.ed || b.dataset.cl || b.dataset.bd);
-    if (it) (b.dataset.bd ? b6build : b.dataset.ed ? b6editStart : b6close)(it);
+    var it = b6item(b.dataset.ed || b.dataset.cl || b.dataset.bd || b.dataset.rl);
+    if (it) (b.dataset.rl ? b6roll : b.dataset.bd ? b6build : b.dataset.ed ? b6editStart : b6close)(it);
     return;
   }
   var tr = e.target.closest("tr[data-r]");
@@ -11203,6 +11322,191 @@ $("p6Tbl").addEventListener("click", function (e) {
   B6.sel = tr.dataset.r;
   b6draw();
   $("p6WhH").scrollIntoView({ block: "nearest" });
+});
+/* ===== layer 13 (2026-12-02): roll pricing for one option leg, whole-book scenario sliders ===== */
+function b6roll(it) {
+  var el = $("p6Roll");
+  setHTML(el, '<div class="note">Pricing rolls for ' + esc(it.label) + "...</div>");
+  el.scrollIntoView({ block: "nearest" });
+  api("/api/roll?id=" + encodeURIComponent(it.id)).then(function (d) {
+    if (d.error) {
+      setHTML(el, '<div class="pos"><div class="b13h"><b>Roll pricing</b><button type="button" data-rx="1">Hide</button></div><div class="err">' + esc(d.error) + "</div></div>");
+      return;
+    }
+    var c = d.cur,
+      sold = d.side === "S",
+      tag = { close: "5:30 PM", last: "LAST" },
+      cc = function (l, v, sub) {
+        return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+      },
+      rows = d.cands
+        .map(function (x) {
+          var st = x.step === 0 ? (x.strike === c.strike ? "same strike" : "nearest") : (x.step > 0 ? "+" : "") + x.step + " strike" + (Math.abs(x.step) > 1 ? "s" : "");
+          return (
+            '<tr class="' + (x.flag ? "b13fl" : "") + '"><td class="ek">' + esc(b6day(x.exp)) + ' <span class="mut">' + x.dte + "d (+" + x.extra_days + ")</span></td>" +
+            '<td data-l="Strike">$' + esc(String(x.strike)) + ' <span class="mut">' + esc(st) + "</span>" + (x.itm ? ' <span class="chip">ITM</span>' : "") + "</td>" +
+            '<td data-l="Price">$' + n(x.mid) + (tag[x.src] ? ' <span class="mut">' + tag[x.src] + "</span>" : "") + "</td>" +
+            '<td data-l="Net mid" class="' + b6c(x.net_usd) + '"><b>' + b6d(x.net_usd) + '</b> <span class="mut">' + b6d(x.net, 2) + "/sh</span></td>" +
+            '<td data-l="Net natural" class="' + b6c(x.nat_usd) + '">' + (x.nat_usd == null ? '<span class="mut">n/a</span>' : b6d(x.nat_usd)) + "</td>" +
+            '<td data-l="Delta">' + n(Math.abs(x.delta), 2) + "</td>" +
+            '<td data-l="Chance OTM">' + n(x.p_otm * 100, 0) + "%</td>" +
+            '<td data-l="Theta $/day" class="' + b6c(x.theta_usd) + '">' + b6d(x.theta_usd) + "</td>" +
+            '<td data-l="$ per extra day">' + (x.per_day_usd == null ? "n/a" : b6d(x.per_day_usd, 2)) + "</td>" +
+            "<td data-l=\"\">" + (x.flag ? '<span class="chip" data-tip="Credit, and delta no higher than now">credit, less delta</span>' : "") + "</td></tr>"
+          );
+        })
+        .join("");
+    setHTML(
+      el,
+      '<div class="pos"><div class="b13h"><b>Roll pricing: ' + esc(c.label) + (sold ? " (sold)" : "") + "</b><button type=\"button\" data-rx=\"1\">Hide</button></div>" +
+        '<div class="f4sum">' +
+        cc("Now", "$" + n(c.mid) + (tag[c.src] ? ' <span class="mut">' + tag[c.src] + "</span>" : ""), c.bid ? "bid " + n(c.bid) + " / ask " + n(c.ask) : "no live bid/ask") +
+        cc("Delta", n(Math.abs(c.delta), 2), c.dte + " days, stock $" + n(d.spot)) +
+        cc(sold ? "Credit taken" : "Paid", "$" + n(c.cost), "x" + d.qty + " contract" + (d.qty > 1 ? "s" : "")) +
+        cc("Theta now", b6d(c.theta_usd) + "/day", "IV " + n(c.iv * 100, 0) + "%") +
+        "</div>" +
+        (d.cands.length
+          ? '<div class="tw"><table class="l3card f4tbl"><tr class="hd"><th>Expiry</th><th>Strike</th><th>Price</th><th>Net mid</th><th>Net natural</th><th>Delta</th><th>Chance OTM</th><th>Theta $/day</th><th>$ per extra day</th><th></th></tr>' + rows + "</table></div>"
+          : '<div class="note">No later expirations are listed within 100 days.</div>') +
+        '<div class="note">Net = ' + (sold ? "new premium minus the cost to buy this leg back" : "what you get for this leg minus what the new one costs") + "; plus = credit. " + esc(d.mode === "live" ? "Live quotes." : "Market closed: 5:30 PM prices, so Natural is n/a.") + " As of " + esc(d.asof) + ". Fixed screen, not advice.</div></div>",
+    );
+  });
+}
+$("p6Roll").addEventListener("click", function (e) {
+  if (e.target.closest("button[data-rx]")) setHTML($("p6Roll"), "");
+});
+var SC = { t: null, seq: 0 };
+function b6scLab() {
+  var m = +$("scM").value,
+    d = +$("scD").value,
+    iv = +$("scI").value;
+  $("scMv").textContent = (m > 0 ? "+" : "") + m + "%";
+  $("scDv").textContent = d ? "+" + d + " d" : "today";
+  $("scIv").textContent = (iv > 0 ? "+" : "") + iv + " pts";
+}
+function b6sc() {
+  var ok = B6.d.items.filter(function (i) {
+      return !i.error;
+    }),
+    mx = Math.max.apply(
+      null,
+      [0].concat(
+        ok.map(function (i) {
+          return i.dte || 0;
+        }),
+      ),
+    );
+  $("p6ScW").classList.toggle("hide", !ok.length);
+  if (!ok.length) return;
+  $("scD").max = mx || 1;
+  $("scD").disabled = !mx;
+  if (+$("scD").value > mx) $("scD").value = mx;
+  b6scLab();
+  b6scGo();
+}
+function b6scGo() {
+  var q = "move=" + encodeURIComponent($("scM").value) + "&days=" + encodeURIComponent($("scD").value) + "&ivchg=" + encodeURIComponent($("scI").value),
+    seq = ++SC.seq;
+  api("/api/scenario?" + q).then(function (d) {
+    if (seq !== SC.seq) return;
+    if (d.error) {
+      $("p6ScE").textContent = d.error;
+      return;
+    }
+    $("p6ScE").textContent = "";
+    var t = d.total,
+      cc = function (l, v, sub) {
+        return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+      };
+    setHTML($("p6ScN"), esc(b6day(d.date) + " (+" + d.days + " d) \u00b7 " + d.asof));
+    setHTML(
+      $("p6ScS"),
+      cc("Book P/L in this scenario", '<span class="' + b6c(t.pl) + '">' + b6d(t.pl, 0) + "</span>", "against your entry") +
+        cc("Change from now", '<span class="' + b6c(t.change) + '">' + b6d(t.change, 0) + "</span>", "value now " + b6d(t.value_now, 0) + " to " + b6d(t.value, 0)) +
+        cc("P/L today", '<span class="' + b6c(t.pl_now) + '">' + b6d(t.pl_now, 0) + "</span>", "no change in price, time or IV"),
+    );
+    setHTML(
+      $("p6ScT"),
+      '<tr class="hd"><th>Position</th><th>Stock</th><th>Value now</th><th>Value then</th><th>Change</th><th>P/L then</th></tr>' +
+        d.rows
+          .map(function (r) {
+            return (
+              '<tr><td class="ek">' + esc(r.label) + (r.expired ? ' <span class="chip">expired</span>' : "") + "</td>" +
+              '<td data-l="Stock">$' + n(r.spot_sc) + "</td>" +
+              '<td data-l="Value now">' + b6d(r.value_now, 0) + "</td>" +
+              '<td data-l="Value then">' + b6d(r.value, 0) + "</td>" +
+              '<td data-l="Change" class="' + b6c(r.change) + '">' + b6d(r.change, 0) + "</td>" +
+              '<td data-l="P/L then" class="' + b6c(r.pl) + '">' + b6d(r.pl, 0) + "</td></tr>"
+            );
+          })
+          .join("") +
+        '<tr class="b6tot"><td class="ek"><b>Book</b></td><td data-l=""></td><td data-l="Value now"><b>' + b6d(t.value_now, 0) + '</b></td><td data-l="Value then"><b>' + b6d(t.value, 0) +
+        '</b></td><td data-l="Change" class="' + b6c(t.change) + '"><b>' + b6d(t.change, 0) + '</b></td><td data-l="P/L then" class="' + b6c(t.pl) + '"><b>' + b6d(t.pl, 0) + "</b></td></tr>" +
+        (d.errors.length ? '<tr class="f4thin"><td colspan="6" class="b6e">Left out (no price): ' + esc(d.errors.map(function (x) { return x.label; }).join(", ")) + "</td></tr>" : ""),
+    );
+    var el = $("p6ScC"),
+      ys = [0];
+    d.curve.forEach(function (q) {
+      ys.push(q.now, q.sc);
+    });
+    var lo = Math.min.apply(null, ys),
+      hi = Math.max.apply(null, ys),
+      pad = (hi - lo || 1) * 0.08,
+      mv = Math.max(-30, Math.min(30, d.move));
+    el.innerHTML =
+      '<div class="lgd">' +
+      lgdS([
+        ["#8a93a0", "today (IV and date unchanged)", 1],
+        ["#4da3ff", "slider: +" + d.days + " d, IV " + (d.ivchg > 0 ? "+" : "") + d.ivchg + " pts"],
+      ]) +
+      "</div>" +
+      lineSvg({
+        w: l2w(el),
+        h: innerWidth < 600 ? 220 : 270,
+        mt: 20,
+        xmin: -30,
+        xmax: 30,
+        ymin: lo - pad,
+        ymax: hi + pad,
+        yfmt: b6ax,
+        xfmt: function (v) {
+          return (v > 0 ? "+" : "") + v + "%";
+        },
+        hl: [{ y: 0, c: "#8a93a0" }],
+        vl: [{ x: mv, c: "#f0b429", t: (d.move > 0 ? "+" : "") + n(d.move, 0) + "%" }],
+        series: [
+          {
+            c: "#8a93a0",
+            dash: "4 3",
+            w: 1.5,
+            pts: d.curve.map(function (q) {
+              return [q.move, q.now, (q.move > 0 ? "+" : "") + q.move + "% today: " + b6d(q.now, 0)];
+            }),
+          },
+          {
+            c: "#4da3ff",
+            w: 2,
+            pts: d.curve.map(function (q) {
+              return [q.move, q.sc, (q.move > 0 ? "+" : "") + q.move + "% on " + d.date + ": " + b6d(q.sc, 0)];
+            }),
+          },
+        ],
+      });
+  });
+}
+["scM", "scD", "scI"].forEach(function (id) {
+  $(id).addEventListener("input", function () {
+    b6scLab();
+    clearTimeout(SC.t);
+    SC.t = setTimeout(b6scGo, 150);
+  });
+});
+$("scRst").addEventListener("click", function () {
+  $("scM").value = 0;
+  $("scD").value = 0;
+  $("scI").value = 0;
+  b6scLab();
+  b6scGo();
 });
 b6kind();
 var _setView6 = setView;
