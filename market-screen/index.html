@@ -1646,6 +1646,31 @@ body[data-view="finder"] #vFind {
   line-height: 17px;
   font-variant-numeric: tabular-nums;
 }
+.rl {
+  border-left: 3px solid var(--line);
+  padding: 4px 8px;
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+.rl .ra {
+  display: inline-block;
+  min-width: 52px;
+  font-weight: 700;
+}
+.rl ul {
+  margin: 2px 0 0 16px;
+  padding: 0;
+}
+.rl.rCLOSE {
+  border-left-color: #ef5350;
+}
+.rl.rROLL {
+  border-left-color: #f0b429;
+}
+.rl.rHOLD {
+  border-left-color: #26a69a;
+}
 .f4c b {
   font-size: 16px;
   line-height: 22px;
@@ -4381,7 +4406,30 @@ function drawAccum() {
       }
 
       /* ---------------- position advisor ---------------- */
-      var ADV = [];
+      var ADV = [],
+        ADVS = [];
+      /* layer 11: rule check for one sold option leg (item from /api/book) */
+      window.soldRuleHtml = function (i) {
+        var r = i.rule;
+        if (i.error)
+          return '<div class="rl"><b>' + esc(i.label) + '</b> <span class="err">' + esc(i.error) + "</span></div>";
+        if (!r) return "";
+        return (
+          '<div class="rl r' + r.action + '"><span class="ra">' + r.action + "</span> <b>" + esc(i.label) +
+          "</b> x" + i.qty + " | credit $" + n(i.cost) + " | mark $" + n(i.mark) + " | " +
+          (r.captured_pct == null ? "" : n(r.captured_pct, 0) + "% captured | ") + r.dte + " days | delta " +
+          (r.delta == null ? "n/a" : n(Math.abs(r.delta), 2)) + "<ul>" +
+          r.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul></div>"
+        );
+      };
+      window.soldBlock = function (list) {
+        if (!list.length) return "";
+        return (
+          '<div class="pos"><div class="ph"><b>Sold legs: rule check</b> <span class="note">fixed rules, not advice. The first close or roll rule that fires sets the word; every rule that fires is listed.</span></div>' +
+          list.map(window.soldRuleHtml).join("") +
+          '<div class="note">' + esc(list[0].rule ? list[0].rule.note : "") + " The Position advisor's sell / hold / roll ranking and the planner cover bought options only.</div></div>"
+        );
+      };
       function usd(x, sign) {
         if (x == null || isNaN(x)) return "n/a";
         return (x < 0 ? "-" : sign ? "+" : "") + "$" + n(Math.abs(x), 0);
@@ -4747,9 +4795,11 @@ function drawAccum() {
       function drawAdv() {
         setHTML(
           $("advout"),
-          ADV.length
+          (ADV.length
             ? ADV.map(renderAdv).join("")
-            : '<div class="note">No positions yet. Add one above.</div>',
+            : ADVS.length
+              ? ""
+              : '<div class="note">No positions yet. Add one above.</div>') + window.soldBlock(ADVS),
         );
         syncRt();
       }
@@ -4920,6 +4970,7 @@ function drawAccum() {
           }
           $("rfr").textContent = n(d.rate * 100, 1) + "%";
           ADV = d.items;
+          ADVS = d.sold || [];
           fillPlanner();
           drawAdv();
           loadRec();
@@ -10491,14 +10542,18 @@ function hdrSync() {
     '<div class="err" id="p6Err"></div>' +
     '<div class="f4sum" id="p6Sum"></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div>' +
+    '<div id="p6Rules"></div>' +
     '<h4 id="p6BEH" class="hide">Greeks by expiration</h4><div class="tw"><table class="f4tbl" id="p6BE"></table></div><div class="f4exp" id="p6All"></div>' +
     '<h4 id="p6WhH"></h4><div class="note" id="p6WhN"></div>' +
     '<div class="tw"><table class="f4tbl b6grid" id="p6Wh"></table></div>' +
+    '<h4 id="p6CTH">Closed trades <span class="note" id="p6CTN"></span></h4>' +
+    '<div class="f4sum" id="p6CSum"></div>' +
+    '<div class="tw"><table class="l3card f4tbl" id="p6CT"></table></div>' +
     '<h4 id="p6FH">Add a position</h4>' +
     '<form class="f4form b6form" id="p6Form" autocomplete="off">' +
     '<label>Kind<select id="p6Kind"><option value="option">Option</option><option value="share">Stock</option></select></label>' +
     '<label>Symbol<input id="p6Sym" autocapitalize="characters" spellcheck="false" placeholder="GME" /></label>' +
-    '<label class="b6o">Side<select id="p6Side"><option value="B">Buy</option><option value="S">Sell</option></select></label>' +
+    '<label>Side<select id="p6Side"><option value="B">Buy</option><option value="S">Sell</option></select></label>' +
     '<label class="b6o">Type<select id="p6Cp"><option value="C">Call</option><option value="P">Put</option></select></label>' +
     '<label class="b6o">Strike<input id="p6K" type="number" inputmode="decimal" step="any" min="0" placeholder="30" /></label>' +
     '<label class="b6o">Expiry<input id="p6Exp" type="date" /></label>' +
@@ -10507,8 +10562,10 @@ function hdrSync() {
     '<button class="on" id="p6Go">Add</button><button type="button" id="p6Cancel" class="hide">Cancel</button></form>' +
     '<div class="err" id="p6FErr"></div>' +
     '<details class="how"><summary>How this works</summary><div class="note">' +
-    "<p><b>Saved where.</b> Positions are kept in data\\positions.json on MattOffice (the same list as the Holdings panel on the Ticker view). No broker link, no login. Add the same contract twice and the quantity adds up and the entry becomes the average. Edit changes quantity and entry price. To change the contract itself, close it and add the new one. Close removes it from the list.</p>" +
-    "<p><b>Sold legs.</b> Set Side to Sell for an option you sold (short). Enter the premium you received per share as the entry. P/L = credit minus the cost to buy it back, so a falling mark is a gain. Its Greeks flip sign (a sold call has negative delta and positive theta). The Position advisor covers bought options only; Builder loads a sold leg as a sell.</p>" +
+    "<p><b>Saved where.</b> Positions are kept in data\\positions.json on MattOffice (the same list as the Holdings panel on the Ticker view). No broker link, no login. Add the same contract twice and the quantity adds up and the entry becomes the average. Edit changes quantity and entry price. To change the contract itself, close it and add the new one. Close removes it from the list and saves it to Closed trades.</p>" +
+    "<p><b>Sold legs.</b> Set Side to Sell for an option you sold (short). Enter the premium you received per share as the entry. P/L = credit minus the cost to buy it back, so a falling mark is a gain. Its Greeks flip sign (a sold call has negative delta and positive theta). Builder loads a sold leg as a sell. Each sold leg gets a rule check (close, roll or hold) under the table and in the Position advisor: fixed rules, not advice.</p>" +
+    "<p><b>Short stock.</b> Set Kind to Stock and Side to Sell. Enter the price you sold at as the entry. P/L = (entry - price) x shares, delta is negative, Builder loads it as a sell-stock leg.</p>" +
+    "<p><b>Closed trades.</b> Close asks for your exit price per share (the box starts at the mark; clear it to use the mark). The close is saved to data\\closed-trades.json with entry, exit, P/L and days held. Win rate counts a trade as a win when P/L is above 0. Days held counts from when the position was added here; older entries show a dash.</p>" +
     "<p><b>Greeks by expiration</b> adds the dollar Greeks of every leg that expires on the same date, across all tickers; stock shares are listed on their own row (delta only).</p>" +
     "<p><b>Entry price</b> is per share: an option bought at 1.50 cost $150 per contract. Stock: your average price per share.</p>" +
     "<p><b>Mark</b>: the bid/ask midpoint while the market quotes; market closed: the 5:30 PM snapshot price (CLOSE), else the last trade (LAST). Quotes are about 15 minutes delayed.</p>" +
@@ -10547,7 +10604,45 @@ function b6item(id) {
     })[0]
   );
 }
+function b6closed() {
+  return api("/api/closed").then(function (d) {
+    var st = d.stats,
+      tr = d.trades || [];
+    $("p6CTH").classList.toggle("hide", !tr.length);
+    if (!tr.length || !st) {
+      setHTML($("p6CSum"), "");
+      setHTML($("p6CT"), "");
+      return;
+    }
+    var c = function (l, v, sub) {
+      return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+    };
+    setHTML($("p6CTN"), esc(st.n + " counted" + (st.uncounted ? " + " + st.uncounted + " with no exit price" : "")));
+    setHTML(
+      $("p6CSum"),
+      c("Win rate", st.win_rate == null ? "n/a" : n(st.win_rate, 0) + "%", st.wins + " won / " + st.losses + " lost" + (st.flat ? " / " + st.flat + " flat" : "")) +
+        c("Total P/L", '<span class="' + b6c(st.total_pl) + '">' + b6d(st.total_pl) + "</span>", "all counted trades") +
+        c("Average win", st.avg_win == null ? "n/a" : '<span class="up">' + b6d(st.avg_win) + "</span>", "per winning trade") +
+        c("Average loss", st.avg_loss == null ? "n/a" : '<span class="dn">' + b6d(st.avg_loss) + "</span>", "per losing trade" + (st.avg_days == null ? "" : " \u00b7 avg " + n(st.avg_days, 1) + " days held")),
+    );
+    setHTML(
+      $("p6CT"),
+      '<tr class="hd"><th>Position</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Days held</th><th>Closed</th></tr>' +
+        tr
+          .map(function (t) {
+            return (
+              '<tr><td class="ek">' + esc(t.label) + '</td><td data-l="Qty">' + n(t.qty, t.qty % 1 ? 2 : 0) +
+              '</td><td data-l="Entry">$' + n(t.entry) + '</td><td data-l="Exit">' + (t.exit == null ? "n/a" : "$" + n(t.exit)) +
+              '</td><td data-l="P/L" class="' + b6c(t.pl) + '">' + (t.pl == null ? "n/a" : b6d(t.pl) + ' <span class="mut">' + (t.pl_pct >= 0 ? "+" : "") + n(t.pl_pct, 0) + "%</span>") +
+              '</td><td data-l="Days held">' + (t.days == null ? "&mdash;" : t.days) + '</td><td data-l="Closed">' + b6day(t.closed) + "</td></tr>"
+            );
+          })
+          .join(""),
+    );
+  });
+}
 function b6load() {
+  b6closed().catch(function () {});
   B6.busy = true;
   if (!B6.d) setHTML($("p6Note"), "Loading...");
   return api("/api/book").then(function (d) {
@@ -10643,6 +10738,7 @@ function b6draw() {
     );
     return;
   }
+  setHTML($("p6Rules"), window.soldBlock(ok.filter(function (i) { return i.kind === "option" && i.side === "S"; })));
   var tag = { close: "CLOSE", last: "LAST" };
   var rows = d.items
     .map(function (i) {
@@ -10674,7 +10770,7 @@ function b6draw() {
             n(i.iv * 100, 0) +
             "%" +
             (tag[i.src] ? " · " + tag[i.src] : "")
-          : "stock";
+          : i.side === "S" ? "SHORT stock" : "stock";
       return (
         '<tr data-r="' +
         i.id +
@@ -10687,7 +10783,7 @@ function b6draw() {
         "</span></td>" +
         '<td data-l="Qty">' +
         n(i.qty, i.qty % 1 ? 2 : 0) +
-        (i.kind === "option" ? (i.side === "S" ? " ct sold" : " ct") : " sh") +
+        (i.kind === "option" ? (i.side === "S" ? " ct sold" : " ct") : i.side === "S" ? " sh short" : " sh") +
         "</td>" +
         '<td data-l="Entry">$' +
         n(i.cost) +
@@ -10891,7 +10987,8 @@ function b6kind() {
     },
   );
   $("p6QL").textContent = o ? "Contracts" : "Shares";
-  $("p6CL").textContent = o ? ($("p6Side").value === "S" ? "Credit / share" : "Entry / share") : "Entry price";
+  var sold = $("p6Side").value === "S";
+  $("p6CL").textContent = o ? (sold ? "Credit / share" : "Entry / share") : sold ? "Sale price" : "Entry price";
   $("p6Q").step = o ? "1" : "any";
 }
 function b6reset() {
@@ -10914,8 +11011,8 @@ function b6editStart(it) {
   $("p6FH").textContent = "Edit " + it.label;
   $("p6Kind").value = it.kind;
   $("p6Sym").value = it.sym;
+  $("p6Side").value = it.side === "S" ? "S" : "B";
   if (it.kind === "option") {
-    $("p6Side").value = it.side === "S" ? "S" : "B";
     $("p6Cp").value = it.cp;
     $("p6K").value = it.strike;
     $("p6Exp").value = it.exp;
@@ -10940,11 +11037,12 @@ function b6after(msg) {
   return b6load();
 }
 function b6close(it) {
-  if (
-    !confirm("Close " + it.label + "? It is removed from your positions list.")
-  )
-    return;
-  apiFetch("/api/positions?id=" + encodeURIComponent(it.id), {
+  var px = prompt(
+    "Close " + it.label + ". Exit price per share (starts at the mark; clear it to use the mark). Saved to Closed trades.",
+    it.mark == null ? "" : String(Math.round(it.mark * 100) / 100),
+  );
+  if (px === null) return;
+  apiFetch("/api/positions?id=" + encodeURIComponent(it.id) + "&exit=" + encodeURIComponent(px.trim()), {
     method: "DELETE",
   })
     .then(function (r) {
@@ -10957,7 +11055,10 @@ function b6close(it) {
       }
       if (B6.sel === it.id) B6.sel = "";
       if (B6.edit === it.id) b6reset();
-      return b6after("Closed " + it.label + ".");
+      var t = d.trade || {};
+      return b6after(
+        "Closed " + it.label + (t.pl == null ? ". No exit price was available; it is listed but not counted." : ": " + b6d(t.pl) + " (exit $" + n(t.exit) + ")."),
+      );
     })
     .catch(function () {
       $("p6Err").textContent = API ? API_DOWN : "Server not reachable.";
@@ -10989,6 +11090,7 @@ $("p6Form").addEventListener("submit", function (e) {
         : {
             kind: "share",
             sym: $("p6Sym").value,
+            side: $("p6Side").value,
             qty: $("p6Q").value,
             cost: $("p6C").value,
           };
@@ -11038,7 +11140,7 @@ function b6build(its) {
   S7.legs = its.map(function (it) {
     return it.kind === "option"
       ? { side: it.side === "S" ? "S" : "B", qty: it.qty, cp: it.cp, exp: it.exp, k: it.strike }
-      : { side: "B", qty: Math.max(1, Math.round(it.qty)), cp: "S", exp: "", k: null };
+      : { side: it.side === "S" ? "S" : "B", qty: Math.max(1, Math.round(it.qty)), cp: "S", exp: "", k: null };
   });
   S7.tpl = "";
   S7.exp =
