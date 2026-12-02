@@ -1965,6 +1965,7 @@ body[data-view="positions"] #vBook {
             <select id="kiv" aria-label="Interval"></select>
             <button type="button" id="klog" title="Logarithmic price axis">Log</button>
             <button type="button" id="kext" title="Show pre-market and after-hours bars">Ext</button>
+            <button type="button" id="kcone" title="Expected-move cone: 1 and 2 standard deviation bands for the next 60 days, from at-the-money implied vol (switches to 1 Day bars)">Cone</button>
           </div>
           <div class="err" id="kErr"></div>
           <div class="kwrap"><div id="kTip" class="ktip"></div><div id="kchart"></div></div>
@@ -2688,6 +2689,7 @@ var KR = ["1D", "2D", "5D", "10D", "1M", "3M"],
     rng: "1M",
     iv: "30m",
     log: false,
+    cone: false,
     ext: true,
     ov: true,
     picks: {},
@@ -2949,6 +2951,7 @@ function drawKbar() {
   }).join("");
   $("klog").classList.toggle("on", K.log);
   $("kext").classList.toggle("on", K.ext);
+  $("kcone").classList.toggle("on", K.cone);
 }
 function loadCandles() {
   var q =
@@ -3267,7 +3270,14 @@ $("kbox").addEventListener("click", function (e) {
     K.rng = t.dataset.kr;
     kfit = true;
   } else if (t.id === "klog") K.log = !K.log;
-  else if (t.id === "kext") {
+  else if (t.id === "kcone") {
+    K.cone = !K.cone;
+    if (K.cone && kIntra()) {
+      K.iv = "1d";
+      K.rng = "3M";
+    }
+    kfit = true;
+  } else if (t.id === "kext") {
     K.ext = !K.ext;
     kfit = true;
   } else if (t.dataset.krm) {
@@ -8082,6 +8092,103 @@ function drawAccum() {
   };
   kInd();
 
+  /* ---------- layer 10: probability cone on the price chart (daily bars) ---------- */
+  var CN = { sym: "", d: null, ser: [], req: 0 };
+  function cnClear() {
+    CN.ser.forEach(function (x) {
+      try {
+        kch.removeSeries(x);
+      } catch (e) {}
+    });
+    CN.ser = [];
+  }
+  function cnPaint() {
+    cnClear();
+    if (!K.cone || !CN.d || !KD || !KD.bars.length || kIntra() || CN.d.sym !== S.sym || KD.sym !== S.sym) return;
+    var lb = KD.bars[KD.bars.length - 1],
+      pts = CN.d.pts.filter(function (p) {
+        return p.t > lb.t;
+      }),
+      L = LightweightCharts,
+      defs = [
+        ["hi2", "rgba(138,147,160,0.9)", 1],
+        ["hi1", "#f0b429", 2],
+        ["lo1", "#f0b429", 2],
+        ["lo2", "rgba(138,147,160,0.9)", 1],
+      ];
+    defs.forEach(function (df) {
+      var s = kch.addSeries(
+        L.LineSeries,
+        {
+          color: df[1],
+          lineWidth: df[2],
+          lineStyle: df[2] === 1 ? L.LineStyle.Dashed : L.LineStyle.Solid,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        },
+        1,
+      );
+      s.setData(
+        [{ time: lb.t, value: CN.d.spot }].concat(
+          pts.map(function (p) {
+            return { time: p.t, value: p[df[0]] };
+          }),
+        ),
+      );
+      CN.ser.push(s);
+    });
+  }
+  function cnLoad() {
+    if (!K.cone || kIntra() || !KD) return cnPaint();
+    if (CN.d && CN.sym === S.sym) return cnPaint();
+    var sym = S.sym,
+      seq = ++CN.req;
+    api("/api/cone?sym=" + encodeURIComponent(sym)).then(function (d) {
+      if (seq !== CN.req || sym !== S.sym) return;
+      if (d.error) {
+        $("kErr").textContent = "Cone: " + d.error;
+        return;
+      }
+      CN.d = d;
+      CN.sym = sym;
+      cnPaint();
+      if (kch) kch.timeScale().fitContent();
+    });
+  }
+  var _kDrawCn = kDraw;
+  kDraw = function () {
+    _kDrawCn.apply(this, arguments);
+    if (CN.sym !== S.sym) CN.d = null;
+    cnLoad();
+  };
+  var _kTipCn = kTip;
+  kTip = function (t) {
+    _kTipCn.apply(this, arguments);
+    if (t == null || !K.cone || !CN.d || kIntra() || !CN.ser.length) return;
+    var p = CN.d.pts.filter(function (x) {
+      return x.t === t;
+    })[0];
+    if (!p) return;
+    var m = function (a, b) {
+      return "$" + n(a) + " and $" + n(b);
+    };
+    var old = $("kTip").querySelector(".cnl");
+    if (old) old.remove();
+    $("kTip").insertAdjacentHTML(
+      "afterbegin",
+      '<div class="cnl"><b style="color:#f0b429">68% chance price is between ' +
+        m(p.lo1, p.hi1) +
+        " by " +
+        esc(p.d) +
+        '</b> <span class="mut">(95%: ' +
+        m(p.lo2, p.hi2) +
+        "; risk-neutral, ATM IV " +
+        n(p.iv, 0) +
+        "%)</span></div>",
+    );
+  };
+
   /* ---------- 4. S&P 500 breadth (Markets view) ---------- */
   (function () {
     var p = document.createElement("div");
@@ -10383,13 +10490,15 @@ function hdrSync() {
     '<div class="panel"><h3>My positions <span class="note" id="p6Note"></span></h3>' +
     '<div class="err" id="p6Err"></div>' +
     '<div class="f4sum" id="p6Sum"></div>' +
-    '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div><div class="f4exp" id="p6All"></div>' +
+    '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div>' +
+    '<h4 id="p6BEH" class="hide">Greeks by expiration</h4><div class="tw"><table class="f4tbl" id="p6BE"></table></div><div class="f4exp" id="p6All"></div>' +
     '<h4 id="p6WhH"></h4><div class="note" id="p6WhN"></div>' +
     '<div class="tw"><table class="f4tbl b6grid" id="p6Wh"></table></div>' +
     '<h4 id="p6FH">Add a position</h4>' +
     '<form class="f4form b6form" id="p6Form" autocomplete="off">' +
     '<label>Kind<select id="p6Kind"><option value="option">Option</option><option value="share">Stock</option></select></label>' +
     '<label>Symbol<input id="p6Sym" autocapitalize="characters" spellcheck="false" placeholder="GME" /></label>' +
+    '<label class="b6o">Side<select id="p6Side"><option value="B">Buy</option><option value="S">Sell</option></select></label>' +
     '<label class="b6o">Type<select id="p6Cp"><option value="C">Call</option><option value="P">Put</option></select></label>' +
     '<label class="b6o">Strike<input id="p6K" type="number" inputmode="decimal" step="any" min="0" placeholder="30" /></label>' +
     '<label class="b6o">Expiry<input id="p6Exp" type="date" /></label>' +
@@ -10399,6 +10508,8 @@ function hdrSync() {
     '<div class="err" id="p6FErr"></div>' +
     '<details class="how"><summary>How this works</summary><div class="note">' +
     "<p><b>Saved where.</b> Positions are kept in data\\positions.json on MattOffice (the same list as the Holdings panel on the Ticker view). No broker link, no login. Add the same contract twice and the quantity adds up and the entry becomes the average. Edit changes quantity and entry price. To change the contract itself, close it and add the new one. Close removes it from the list.</p>" +
+    "<p><b>Sold legs.</b> Set Side to Sell for an option you sold (short). Enter the premium you received per share as the entry. P/L = credit minus the cost to buy it back, so a falling mark is a gain. Its Greeks flip sign (a sold call has negative delta and positive theta). The Position advisor covers bought options only; Builder loads a sold leg as a sell.</p>" +
+    "<p><b>Greeks by expiration</b> adds the dollar Greeks of every leg that expires on the same date, across all tickers; stock shares are listed on their own row (delta only).</p>" +
     "<p><b>Entry price</b> is per share: an option bought at 1.50 cost $150 per contract. Stock: your average price per share.</p>" +
     "<p><b>Mark</b>: the bid/ask midpoint while the market quotes; market closed: the 5:30 PM snapshot price (CLOSE), else the last trade (LAST). Quotes are about 15 minutes delayed.</p>" +
     "<p><b>Greeks in dollars</b>, Black-Scholes at the IV that matches the mark. Delta $ = stock-dollar exposure (delta x 100 x contracts x price). Gamma $ = how much Delta $ changes for a 1% stock move. Theta $ = value lost per calendar day if nothing else moves. Vega $ = value change for a 1-point IV rise (for example 50% to 51%). Stock: delta = shares x price, no other greeks.</p>" +
@@ -10502,11 +10613,11 @@ function b6draw() {
           '<span class="' + b6c(t.pl) + '">' + b6d(t.pl) + "</span>",
           (t.pl_pct == null
             ? ""
-            : (t.pl_pct >= 0 ? "+" : "") + n(t.pl_pct, 1) + "% · ") +
-            "value $" +
-            n(t.value, 0) +
-            " · cost $" +
-            n(t.basis, 0),
+            : (t.pl_pct >= 0 ? "+" : "") + n(t.pl_pct, 1) +             "% · ") +
+            "value " +
+            b6d(t.value, 0) +
+            (t.basis < 0 ? " · net credit $" : " · cost $") +
+            n(Math.abs(t.basis), 0),
         ) +
           card("Delta $", b6d(t.delta_usd), "stock-dollar exposure") +
           card("Gamma $", b6d(t.gamma_usd), "delta $ change per 1% move") +
@@ -10557,7 +10668,8 @@ function b6draw() {
         );
       var sub =
         i.kind === "option"
-          ? i.dte +
+          ? (i.side === "S" ? "SOLD · " : "") +
+            i.dte +
             "d · IV " +
             n(i.iv * 100, 0) +
             "%" +
@@ -10575,10 +10687,11 @@ function b6draw() {
         "</span></td>" +
         '<td data-l="Qty">' +
         n(i.qty, i.qty % 1 ? 2 : 0) +
-        (i.kind === "option" ? " ct" : " sh") +
+        (i.kind === "option" ? (i.side === "S" ? " ct sold" : " ct") : " sh") +
         "</td>" +
         '<td data-l="Entry">$' +
         n(i.cost) +
+        (i.side === "S" ? ' <span class="mut">cr</span>' : "") +
         "</td>" +
         '<td data-l="Mark">$' +
         n(i.mark) +
@@ -10643,6 +10756,49 @@ function b6draw() {
           b6d(t.vega_usd) +
           '</b></td><td data-l=""></td></tr>'
         : ""),
+  );
+  var be = d.by_exp || [];
+  $("p6BEH").classList.toggle("hide", !ok.length);
+  setHTML(
+    $("p6BE"),
+    !ok.length
+      ? ""
+      : '<tr class="hd"><th>Expiration</th><th>Legs</th><th>Delta $</th><th>Gamma $</th><th>Theta $/day</th><th>Vega $</th></tr>' +
+          be
+            .map(function (b) {
+              var st = !b.exp;
+              return (
+                "<tr><td class=\"ek\">" +
+                (st ? "Stock shares" : b6day(b.exp) + ' <span class="mut">' + b.dte + "d</span>") +
+                '</td><td data-l="Legs">' +
+                b.legs +
+                '</td><td data-l="Delta $">' +
+                b6d(b.delta_usd) +
+                '</td><td data-l="Gamma $">' +
+                (st ? '<span class="mut">&mdash;</span>' : b6d(b.gamma_usd)) +
+                '</td><td data-l="Theta $/day" class="' +
+                b6c(b.theta_usd) +
+                '">' +
+                (st ? '<span class="mut">&mdash;</span>' : b6d(b.theta_usd)) +
+                '</td><td data-l="Vega $">' +
+                (st ? '<span class="mut">&mdash;</span>' : b6d(b.vega_usd)) +
+                "</td></tr>"
+              );
+            })
+            .join("") +
+          '<tr class="b6tot"><td class="ek"><b>Book total</b></td><td data-l="Legs"><b>' +
+          ok.length +
+          '</b></td><td data-l="Delta $"><b>' +
+          b6d(t.delta_usd) +
+          '</b></td><td data-l="Gamma $"><b>' +
+          b6d(t.gamma_usd) +
+          '</b></td><td data-l="Theta $/day" class="' +
+          b6c(t.theta_usd) +
+          '"><b>' +
+          b6d(t.theta_usd) +
+          '</b></td><td data-l="Vega $"><b>' +
+          b6d(t.vega_usd) +
+          "</b></td></tr>",
   );
   var bySym = {};
   ok.forEach(function (i) {
@@ -10735,7 +10891,7 @@ function b6kind() {
     },
   );
   $("p6QL").textContent = o ? "Contracts" : "Shares";
-  $("p6CL").textContent = o ? "Entry / share" : "Entry price";
+  $("p6CL").textContent = o ? ($("p6Side").value === "S" ? "Credit / share" : "Entry / share") : "Entry price";
   $("p6Q").step = o ? "1" : "any";
 }
 function b6reset() {
@@ -10743,9 +10899,10 @@ function b6reset() {
   $("p6FH").textContent = "Add a position";
   $("p6Go").textContent = "Add";
   $("p6Cancel").classList.add("hide");
-  ["p6Kind", "p6Sym", "p6Cp", "p6K", "p6Exp"].forEach(function (k) {
+  ["p6Kind", "p6Sym", "p6Side", "p6Cp", "p6K", "p6Exp"].forEach(function (k) {
     $(k).disabled = false;
   });
+  $("p6Side").value = "B";
   $("p6K").value = "";
   $("p6Exp").value = "";
   $("p6C").value = "";
@@ -10758,13 +10915,14 @@ function b6editStart(it) {
   $("p6Kind").value = it.kind;
   $("p6Sym").value = it.sym;
   if (it.kind === "option") {
+    $("p6Side").value = it.side === "S" ? "S" : "B";
     $("p6Cp").value = it.cp;
     $("p6K").value = it.strike;
     $("p6Exp").value = it.exp;
   }
   $("p6Q").value = it.qty;
   $("p6C").value = it.cost;
-  ["p6Kind", "p6Sym", "p6Cp", "p6K", "p6Exp"].forEach(function (k) {
+  ["p6Kind", "p6Sym", "p6Side", "p6Cp", "p6K", "p6Exp"].forEach(function (k) {
     $(k).disabled = true;
   });
   $("p6Go").textContent = "Save";
@@ -10806,6 +10964,7 @@ function b6close(it) {
     });
 }
 $("p6Kind").addEventListener("change", b6kind);
+$("p6Side").addEventListener("change", b6kind);
 $("p6Cancel").addEventListener("click", function () {
   b6reset();
   $("p6FErr").textContent = "";
@@ -10820,6 +10979,7 @@ $("p6Form").addEventListener("submit", function (e) {
         ? {
             kind: "option",
             sym: $("p6Sym").value,
+            side: $("p6Side").value,
             cp: $("p6Cp").value,
             strike: $("p6K").value,
             exp: $("p6Exp").value,
@@ -10871,13 +11031,13 @@ $("p6Form").addEventListener("submit", function (e) {
       $("p6Go").disabled = false;
     });
 });
-/* layer 8: load one held position into the Strategy builder (same quantity, strike, expiration; bought long) */
+/* layer 8: load one held position into the Strategy builder (same quantity, strike, expiration; sold legs load as sells) */
 function b6build(its) {
   its = [].concat(its).slice(0, 8);
   S7.sym = its[0].sym;
   S7.legs = its.map(function (it) {
     return it.kind === "option"
-      ? { side: "B", qty: it.qty, cp: it.cp, exp: it.exp, k: it.strike }
+      ? { side: it.side === "S" ? "S" : "B", qty: it.qty, cp: it.cp, exp: it.exp, k: it.strike }
       : { side: "B", qty: Math.max(1, Math.round(it.qty)), cp: "S", exp: "", k: null };
   });
   S7.tpl = "";
