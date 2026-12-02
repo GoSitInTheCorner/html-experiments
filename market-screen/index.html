@@ -7499,7 +7499,7 @@ function drawAccum() {
   addPanel(
     "pVol",
     $("sFlow"),
-    '<h3>Volatility: term structure and skew <span class="note" id="vNote"></span></h3><div class="err" id="vErr"></div><div id="vRv"></div><div class="sum" id="vSum"></div>' +
+    '<h3>Volatility: term structure and skew <span class="note" id="vNote"></span></h3><div class="err" id="vErr"></div><div id="vRv"></div><div id="vRvH"></div><div class="sum" id="vSum"></div>' +
       '<div class="l2c"><div><h4>Term structure: ATM IV by days to expiration</h4><div class="lgd" id="vTLeg"></div><div id="vTerm"></div></div>' +
       '<div><h4>Skew: IV by strike <span class="xchips" id="vX"></span></h4><div class="lgd" id="vSLeg"></div><div id="vSkew"></div></div></div>' +
       '<div class="l2c"><div><h4>Skew history: 30-day RR25 per saved day</h4><div class="lgd" id="vRLeg"></div><div id="vRR"></div></div>' +
@@ -7533,9 +7533,48 @@ function drawAccum() {
       );
     });
   }
+  function loadRvHist(sym) {
+    api("/api/ivrvhist?sym=" + sym).then(function (d) {
+      if (sym !== S.sym) return;
+      var el = $("vRvH");
+      if (d.error || !d.pts || d.pts.length < 3) {
+        setHTML(el, '<div class="note">IV vs realized history: ' + esc(d.error || "needs 3 or more saved days") + "</div>");
+        return;
+      }
+      var p = d.pts,
+        all = p.map(function (q) { return q.iv; }).concat(p.map(function (q) { return q.rv; })),
+        lo = Math.floor(Math.max(0, Math.min.apply(null, all) - 2) / 5) * 5,
+        hi = Math.ceil((Math.max.apply(null, all) + 2) / 5) * 5,
+        k = p.length - 1,
+        tip = function (q, l, v) { return q.d + (q.live ? " (now)" : "") + ": " + l + " " + n(v, 1) + "% (IV - RV " + (q.iv - q.rv > 0 ? "+" : "") + n(q.iv - q.rv, 1) + ")"; };
+      setHTML(
+        el,
+        "<h4>IV vs realized volatility, per saved day: " + esc(d.sym) + "</h4>" +
+          '<div class="lgd">' + lgdS([["#4da3ff", "IV 30-day"], ["#f0b429", "Realized 20-day"]]) + "<span>IV above realized on <b>" + d.rich_days + " of " + d.n + "</b> days · average gap " + (d.avg_spread > 0 ? "+" : "") + n(d.avg_spread, 1) + " pts · now " + (d.now_spread > 0 ? "+" : "") + n(d.now_spread, 1) + " pts</span></div>" +
+          '<div id="vRvC"></div>' +
+          '<div class="note">Each day: ATM IV from the 5:30 PM snapshot of that day (interpolated to 30 days) against realized vol over the 20 trading days up to that day. Blue above gold = options were priced above the actual stock moves (good for sellers of premium); blue below gold = options were cheap. The last point is live.</div>',
+      );
+      $("vRvC").innerHTML = lineSvg({
+        w: l2w($("vRvH")),
+        h: 170,
+        xmin: 0,
+        xmax: k,
+        ymin: lo,
+        ymax: hi,
+        xticks: [0, Math.round(k / 3), Math.round((2 * k) / 3), k],
+        xfmt: function (v) { var q = p[Math.round(v)]; return q ? q.d.slice(5) : ""; },
+        yfmt: function (v) { return v + "%"; },
+        series: [
+          { c: "#4da3ff", dots: p.length <= 40, pts: p.map(function (q, i) { return [i, q.iv, tip(q, "IV 30-day", q.iv)]; }) },
+          { c: "#f0b429", dots: p.length <= 40, pts: p.map(function (q, i) { return [i, q.rv, tip(q, "Realized 20-day", q.rv)]; }) },
+        ],
+      });
+    });
+  }
   function loadVol() {
     var sym = S.sym;
     loadRv(sym);
+    loadRvHist(sym);
     return api("/api/vol?sym=" + sym).then(function (d) {
       if (sym !== S.sym) return;
       if (d.error) {
@@ -10344,7 +10383,7 @@ function hdrSync() {
     '<div class="panel"><h3>My positions <span class="note" id="p6Note"></span></h3>' +
     '<div class="err" id="p6Err"></div>' +
     '<div class="f4sum" id="p6Sum"></div>' +
-    '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div>' +
+    '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div><div class="f4exp" id="p6All"></div>' +
     '<h4 id="p6WhH"></h4><div class="note" id="p6WhN"></div>' +
     '<div class="tw"><table class="f4tbl b6grid" id="p6Wh"></table></div>' +
     '<h4 id="p6FH">Add a position</h4>' +
@@ -10605,6 +10644,21 @@ function b6draw() {
           '</b></td><td data-l=""></td></tr>'
         : ""),
   );
+  var bySym = {};
+  ok.forEach(function (i) {
+    (bySym[i.sym] = bySym[i.sym] || []).push(i);
+  });
+  setHTML(
+    $("p6All"),
+    Object.keys(bySym)
+      .filter(function (k) {
+        return bySym[k].length > 1;
+      })
+      .map(function (k) {
+        return '<button type="button" data-ball="' + esc(k) + '">All ' + esc(k) + " (" + Math.min(8, bySym[k].length) + " legs) in Builder</button>";
+      })
+      .join(""),
+  );
   b6grid();
 }
 function b6grid() {
@@ -10818,21 +10872,35 @@ $("p6Form").addEventListener("submit", function (e) {
     });
 });
 /* layer 8: load one held position into the Strategy builder (same quantity, strike, expiration; bought long) */
-function b6build(it) {
-  S7.sym = it.sym;
-  S7.legs = [
-    it.kind === "option"
+function b6build(its) {
+  its = [].concat(its).slice(0, 8);
+  S7.sym = its[0].sym;
+  S7.legs = its.map(function (it) {
+    return it.kind === "option"
       ? { side: "B", qty: it.qty, cp: it.cp, exp: it.exp, k: it.strike }
-      : { side: "B", qty: Math.max(1, Math.round(it.qty)), cp: "S", exp: "", k: null },
-  ];
+      : { side: "B", qty: Math.max(1, Math.round(it.qty)), cp: "S", exp: "", k: null };
+  });
   S7.tpl = "";
-  S7.exp = it.exp || "";
+  S7.exp =
+    its
+      .map(function (it) { return it.exp || ""; })
+      .filter(Boolean)
+      .sort()[0] || "";
   S7.auto = false;
   S7.d = null;
-  $("s7Sym").value = it.sym;
+  $("s7Sym").value = S7.sym;
   setView("strat", true);
   s7load();
 }
+$("p6All").addEventListener("click", function (e) {
+  var ba = e.target.closest("button[data-ball]");
+  if (ba)
+    b6build(
+      B6.d.items.filter(function (i) {
+        return !i.error && i.sym === ba.dataset.ball;
+      }),
+    );
+});
 $("p6Tbl").addEventListener("click", function (e) {
   var b = e.target.closest("button[data-ed],button[data-cl],button[data-bd]");
   if (b) {
