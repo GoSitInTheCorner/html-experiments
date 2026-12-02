@@ -2580,7 +2580,7 @@ function drawYr() {
 }
 function loadChart() {
   var rq = S.sym + "|" + S.yr;
-  return api("/api/chart?sym=" + S.sym + "&rng=" + S.yr).then(function (d) {
+  return api("/api/chart?sym=" + encodeURIComponent(S.sym) + "&rng=" + S.yr).then(function (d) {
     if (d.error) {
       $("ychg").innerHTML = '<span class="err">' + esc(d.error) + "</span>";
       return;
@@ -2978,7 +2978,7 @@ function drawKbar() {
 function loadCandles() {
   var q =
       "sym=" +
-      S.sym +
+      encodeURIComponent(S.sym) +
       "&rng=" +
       K.rng +
       "&iv=" +
@@ -3237,7 +3237,7 @@ function kLegend() {
 var KP = null;
 function kLoadPick(exp) {
   var seq = (S.kSeq = (S.kSeq || 0) + 1);
-  return api("/api/options?sym=" + S.sym + (exp ? "&exp=" + encodeURIComponent(exp) : "")).then(
+  return api("/api/options?sym=" + encodeURIComponent(S.sym) + (exp ? "&exp=" + encodeURIComponent(exp) : "")).then(
     function (d) {
       if (seq !== S.kSeq) return;
       if (d.error) {
@@ -3526,7 +3526,7 @@ function holdSyms() {
 function loadFlow() {
   return Promise.all(
     holdSyms().map(function (sym) {
-      return api("/api/flow?sym=" + sym).then(function (d) {
+      return api("/api/flow?sym=" + encodeURIComponent(sym)).then(function (d) {
         FL[sym] = d;
       });
     }),
@@ -3653,7 +3653,7 @@ function drawFlow() {
 function loadAccum() {
   return Promise.all(
     holdSyms().map(function (sym) {
-      return api("/api/accum?sym=" + sym).then(function (d) {
+      return api("/api/accum?sym=" + encodeURIComponent(sym)).then(function (d) {
         AC[sym] = d;
       });
     }),
@@ -3799,7 +3799,7 @@ function drawAccum() {
       }
       function loadQuote() {
         var seq = (S.qSeq = (S.qSeq || 0) + 1);
-        return api("/api/quote?sym=" + S.sym).then(function (q) {
+        return api("/api/quote?sym=" + encodeURIComponent(S.sym)).then(function (q) {
           if (seq !== S.qSeq) return;
           if (q.error) {
             $("qerr").textContent = q.error;
@@ -3850,7 +3850,7 @@ function drawAccum() {
       }
       function loadFinra() {
         var seq = (S.fSeq = (S.fSeq || 0) + 1);
-        return api("/api/finra?sym=" + S.sym).then(function (d) {
+        return api("/api/finra?sym=" + encodeURIComponent(S.sym)).then(function (d) {
           if (seq !== S.fSeq) return;
           if (d.error) {
             $("finra").textContent = d.error;
@@ -4329,7 +4329,7 @@ function drawAccum() {
       function loadOptions() {
         var seq = (S.oSeq = (S.oSeq || 0) + 1);
         return api(
-          "/api/options?sym=" + S.sym + "&exp=" + encodeURIComponent(S.exp),
+          "/api/options?sym=" + encodeURIComponent(S.sym) + "&exp=" + encodeURIComponent(S.exp),
         ).then(function (d) {
           if (seq !== S.oSeq) return;
           if (d.error) {
@@ -4467,7 +4467,7 @@ function drawAccum() {
         });
         if (hi === lo) hi = lo + 1;
         var X = function (v) {
-            return pl + ((v - xmin) / (xmax - xmin)) * (W - pl - pr);
+            return pl + ((v - xmin) / (xmax - xmin || 1)) * (W - pl - pr);
           },
           Y = function (v) {
             return pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
@@ -6565,6 +6565,12 @@ function drawAccum() {
       if (b) setView(b.dataset.v, true);
     };
   })();
+  window.msNav = function (h) {
+    if ((location.hash || "") === h) return;
+    try {
+      history.pushState(null, "", h || location.pathname + location.search);
+    } catch (e) {}
+  };
   function setView(v, push) {
     VIEW.v = v;
     document.body.dataset.view = v;
@@ -6574,12 +6580,7 @@ function drawAccum() {
         b.classList.toggle("on", b.dataset.v === v);
       },
     );
-    if (push)
-      history.replaceState(
-        null,
-        "",
-        v === "ticker" ? location.pathname + location.search : "#" + v,
-      );
+    if (push) msNav(v === "ticker" ? "" : "#" + v);
     if (v === "markets") loadMarkets();
     if (v === "watch") loadWl();
     if (v === "ticker") {
@@ -7390,14 +7391,15 @@ function drawAccum() {
   }
   function loadNews() {
     if (NW.sym === S.sym && Date.now() - NW.t < 600000) return;
-    NW = { sym: S.sym, t: Date.now() };
+    NW = { sym: S.sym, t: 0 };
     var sym = S.sym;
-    api("/api/news?sym=" + sym).then(function (d) {
+    api("/api/news?sym=" + encodeURIComponent(sym)).then(function (d) {
       if (sym !== S.sym) return;
       if (d.error) {
         $("nOut").textContent = d.error;
         return;
       }
+      NW.t = Date.now(); /* stamp only after a good answer, so a failed fetch retries on the next refresh */
       $("nNote").textContent = sym + " · " + d.source + " · " + d.asof;
       setHTML(
         $("nOut"),
@@ -7594,7 +7596,7 @@ function drawAccum() {
   var VD = null,
     VSEL = null;
   function loadRv(sym) {
-    api("/api/ivrv?sym=" + sym).then(function (d) {
+    api("/api/ivrv?sym=" + encodeURIComponent(sym)).then(function (d) {
       if (sym !== S.sym) return;
       if (d.error || d.iv30 == null) {
         setHTML($("vRv"), '<div class="note">IV vs realized: ' + esc(d.error || "no data") + "</div>");
@@ -7617,7 +7619,7 @@ function drawAccum() {
     });
   }
   function loadRvHist(sym) {
-    api("/api/ivrvhist?sym=" + sym).then(function (d) {
+    api("/api/ivrvhist?sym=" + encodeURIComponent(sym)).then(function (d) {
       if (sym !== S.sym) return;
       var el = $("vRvH");
       if (d.error || !d.pts || d.pts.length < 3) {
@@ -7658,7 +7660,7 @@ function drawAccum() {
     var sym = S.sym;
     loadRv(sym);
     loadRvHist(sym);
-    return api("/api/vol?sym=" + sym).then(function (d) {
+    return api("/api/vol?sym=" + encodeURIComponent(sym)).then(function (d) {
       if (sym !== S.sym) return;
       if (d.error) {
         $("vErr").textContent = d.error;
@@ -7918,7 +7920,7 @@ function drawAccum() {
   function loadOIH() {
     var sym = S.sym;
     if (OH && OH.sym !== sym) HO.exp = "";
-    return api("/api/oiheat?sym=" + sym + "&side=" + HO.side + "&exp=" + encodeURIComponent(HO.exp) + "&days=" + HO.days + "&nk=" + HO.nk).then(function (d) {
+    return api("/api/oiheat?sym=" + encodeURIComponent(sym) + "&side=" + HO.side + "&exp=" + encodeURIComponent(HO.exp) + "&days=" + HO.days + "&nk=" + HO.nk).then(function (d) {
       if (sym !== S.sym) return;
       if (d.error) {
         $("hErr").textContent = d.error;
@@ -8621,7 +8623,7 @@ function drawAccum() {
       Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
         b.classList.toggle("on", b.dataset.v === v);
       });
-      if (push) history.replaceState(null, "", "#grid");
+      if (push) msNav("#grid");
       loadGrid();
       return;
     }
@@ -9424,8 +9426,12 @@ l3loadAlerts();
 })();
 var F4 = { d: null, sel: null, tab: "s", sort: null, busy: false, all: false };
 /* expiration label: MM-DD, plus the year when it is 11+ months out */
+function f4today() {
+  var n = new Date();
+  return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2);
+}
 function f4ex(e) {
-  return f4days(new Date().toISOString().slice(0, 10), e) > 330 ? e.slice(5) + " '" + e.slice(2, 4) : e.slice(5);
+  return f4days(f4today(), e) > 330 ? e.slice(5) + " '" + e.slice(2, 4) : e.slice(5);
 }
 
 /* Black-Scholes call/put price; r matches the server (RISK_FREE 0.045) */
@@ -10037,7 +10043,7 @@ setView = function (v, push) {
         b.classList.toggle("on", b.dataset.v === v);
       },
     );
-    if (push) history.replaceState(null, "", "#finder");
+    if (push) msNav("#finder");
     if (!$("fSym").value) $("fSym").value = S.sym || "GME";
     if (!F4.d && !F4.busy) f4load();
     return;
@@ -10476,7 +10482,7 @@ setView = function (v, push) {
     Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
       b.classList.toggle("on", b.dataset.v === v);
     });
-    if (push) history.replaceState(null, "", "#gamma");
+    if (push) msNav("#gamma");
     if (!$("gSym").value) $("gSym").value = S.sym || "GME";
     if (!G5.d && !G5.busy) g5load();
     return;
@@ -11210,7 +11216,7 @@ setView = function (v, push) {
         b.classList.toggle("on", b.dataset.v === v);
       },
     );
-    if (push) history.replaceState(null, "", "#positions");
+    if (push) msNav("#positions");
     if (!$("p6Sym").value) $("p6Sym").value = S.sym || "GME";
     if (!B6.busy) b6load();
     hdrSync();
@@ -12044,7 +12050,7 @@ setView = function (v, push) {
         b.classList.toggle("on", b.dataset.v === v);
       },
     );
-    if (push) history.replaceState(null, "", "#strat");
+    if (push) msNav("#strat");
     if (!$("s7Sym").value) $("s7Sym").value = S.sym || "GME";
     if (!S7.d && !S7.busy) s7load();
     hdrSync();
@@ -12056,10 +12062,14 @@ window.addEventListener("resize", function () {
   if (VIEW.v === "strat" && S7.d) s7chart();
 });
   /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat) */
-  setView(
-    location.hash === "#markets" ? "markets" : location.hash === "#watch" ? "watch" : location.hash === "#grid" ? "grid" : location.hash === "#finder" ? "finder" : location.hash === "#gamma" ? "gamma" : location.hash === "#positions" ? "positions" : location.hash === "#strat" ? "strat" : "ticker",
-    false,
-  );
+  function hashView() {
+    var v = location.hash.slice(1);
+    return /^(markets|watch|grid|finder|gamma|positions|strat)$/.test(v) ? v : "ticker";
+  }
+  setView(hashView(), false);
+  window.addEventListener("hashchange", function () {
+    setView(hashView(), false);
+  });
 </script>
   </body>
 </html>
