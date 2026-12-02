@@ -2368,8 +2368,8 @@ body[data-view="positions"] #vBook {
       };
       
       function esc(s) {
-        return String(s).replace(/[&<>"]/g, function (c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
       }
       function n(x, d) {
@@ -2389,17 +2389,14 @@ body[data-view="positions"] #vBook {
         if (a >= 1e4) return n(x / 1e3, 1) + "K";
         return n(x, 0);
       }
-      /* API base: pages on github.io (or ?api=URL) call MattOffice over Tailscale; otherwise same origin. */
-      var API = (function () {
-        var q = new URLSearchParams(location.search).get("api");
-        if (q && /^https?:\/\/[\w.:-]+$/.test(q)) return q;
-        if (/\.github\.io$/.test(location.hostname))
-          return "https://mattoffice.tail790bf9.ts.net";
-        return "";
-      })();
+      /* API base: pages on github.io call MattOffice over Tailscale; otherwise same origin. No URL override. */
+      var API = /\.github\.io$/.test(location.hostname) ? "https://mattoffice.tail790bf9.ts.net" : "";
       var API_DOWN =
         "Data comes from MattOffice over Tailscale. Turn Tailscale on and make sure MattOffice is on.";
       function apiFetch(path, opt) {
+        opt = opt || {};
+        if (opt.method && opt.method !== "GET")
+          opt.headers = Object.assign({ "X-Market-Key": "ms-1" }, opt.headers);
         return fetch(API + path, opt);
       }
       function api(path) {
@@ -3239,8 +3236,10 @@ function kLegend() {
 /* add-from-chain picker */
 var KP = null;
 function kLoadPick(exp) {
-  return api("/api/options?sym=" + S.sym + (exp ? "&exp=" + exp : "")).then(
+  var seq = (S.kSeq = (S.kSeq || 0) + 1);
+  return api("/api/options?sym=" + S.sym + (exp ? "&exp=" + encodeURIComponent(exp) : "")).then(
     function (d) {
+      if (seq !== S.kSeq) return;
       if (d.error) {
         $("kErr").textContent = d.error;
         return;
@@ -3705,9 +3704,9 @@ function accCard(a) {
     },
     h =
       '<div class="pos"><div class="ph"><b>' +
-      a.sym +
+      esc(a.sym) +
       '</b> shares <span class="note">daily bars through ' +
-      a.date +
+      esc(a.date) +
       '</span></div><div class="stats">';
   h += accRow(
     "Volume vs 20d avg",
@@ -3799,7 +3798,9 @@ function drawAccum() {
         );
       }
       function loadQuote() {
+        var seq = (S.qSeq = (S.qSeq || 0) + 1);
         return api("/api/quote?sym=" + S.sym).then(function (q) {
+          if (seq !== S.qSeq) return;
           if (q.error) {
             $("qerr").textContent = q.error;
             setHTML($("stats"), "");
@@ -3831,8 +3832,8 @@ function drawAccum() {
           h += row("Beta (5Y)", n(q.beta));
           h += row("P/E (TTM)", n(q.pe));
           h += row("EPS (TTM)", n(q.eps));
-          h += row("Earnings date", q.earnings || "n/a");
-          h += row("Ex-dividend", q.ex_div || "n/a");
+          h += row("Earnings date", esc(q.earnings || "n/a"));
+          h += row("Ex-dividend", esc(q.ex_div || "n/a"));
           h += row("VWAP (today 1m)", n(q.vwap, 4));
           h += row("Float", big(q.float));
           h += row("Shares out", n(q.shares_out, 0));
@@ -3840,7 +3841,7 @@ function drawAccum() {
           h += row("Shares short", big(q.shares_short));
           h += row("Prior shares short", big(q.shares_short_prior));
           h += row("Days to cover", n(q.days_to_cover));
-          h += row("Short int. date", q.short_date || "n/a");
+          h += row("Short int. date", esc(q.short_date || "n/a"));
           h += row("Sector", esc(q.sector || "n/a"));
           h += row("Industry", esc(q.industry || "n/a"));
           h += row("Analyst", esc(q.analyst || "n/a"));
@@ -3848,7 +3849,9 @@ function drawAccum() {
         });
       }
       function loadFinra() {
+        var seq = (S.fSeq = (S.fSeq || 0) + 1);
         return api("/api/finra?sym=" + S.sym).then(function (d) {
+          if (seq !== S.fSeq) return;
           if (d.error) {
             $("finra").textContent = d.error;
             return;
@@ -3857,7 +3860,7 @@ function drawAccum() {
           d.rows.forEach(function (r) {
             h +=
               '<tr><td style="text-align:left">' +
-              r.date +
+              esc(r.date) +
               "</td><td>" +
               big(r.short) +
               " / " +
@@ -3901,7 +3904,7 @@ function drawAccum() {
           "<b>" + esc(q.sym) + " " + n(q.last) + '</b> <span class="' + cl + '">' +
           (q.change >= 0 ? "+" : "") + n(q.change) + " (" + (q.pct >= 0 ? "+" : "") + n(q.pct) +
           '%)</span> <span class="mut">Vol ' + big(q.volume) + " | RVOL " +
-          (q.rvol == null ? "n/a" : n(q.rvol, 2) + "x") + " | " + q.state + "</span>"
+          (q.rvol == null ? "n/a" : n(q.rvol, 2) + "x") + " | " + esc(q.state) + "</span>"
         );
       }
       /* volume graphic: per-strike call vs put volume (OI faint), spot + max pain lines */
@@ -4324,9 +4327,11 @@ function drawAccum() {
       S.gmetric = "0";
       segs();
       function loadOptions() {
+        var seq = (S.oSeq = (S.oSeq || 0) + 1);
         return api(
           "/api/options?sym=" + S.sym + "&exp=" + encodeURIComponent(S.exp),
         ).then(function (d) {
+          if (seq !== S.oSeq) return;
           if (d.error) {
             $("oerr").textContent = d.error;
             return;
@@ -4342,7 +4347,7 @@ function drawAccum() {
           ) {
             sel.innerHTML = d.exps
               .map(function (e) {
-                return "<option>" + e + "</option>";
+                return "<option>" + esc(e) + "</option>";
               })
               .join("");
             sel.dataset.sym = S.sym;
@@ -4618,11 +4623,11 @@ function drawAccum() {
             "</b> - " +
             esc(r.reason) +
             ' <button type="button" class="today" data-tk="' +
-            r.kind +
+            esc(r.kind) +
             "|" +
-            a.id +
+            esc(a.id) +
             "|" +
-            (r.occ || "") +
+            esc(r.occ || "") +
             '">Ticket</button></li>'
         });
         h += "</ol>";
@@ -4829,8 +4834,8 @@ function drawAccum() {
         h += '<div class="note">' + esc(d.vol.verdict) + " Implied vol " + n(d.vol.atm_iv * 100, 0) + "% vs realized " + n(d.vol.rv1y * 100, 0) + "% (1 year) and " + n(d.vol.rv20 * 100, 0) + "% (last 20 days).</div>";
         h += '<ol class="rk">';
         d.top.forEach(function (x) {
-          var tk = (x.kind === "roll" ? "recroll" : x.kind) + "|" + a.id + "|" + x.occ;
-          h += '<li class="' + x.kind + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + ' <button type="button" class="today" data-tk="' + tk + '">Ticket</button></li>';
+          var tk = esc((x.kind === "roll" ? "recroll" : x.kind) + "|" + a.id + "|" + x.occ);
+          h += '<li class="' + esc(x.kind) + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + ' <button type="button" class="today" data-tk="' + tk + '">Ticket</button></li>';
         });
         h += "</ol>";
         ["up", "flat", "down"].forEach(function (k) {
@@ -4901,7 +4906,7 @@ function drawAccum() {
         }).concat([["ln", "#f0b429", "today"], ["ln", "#8a93a0", "expiry"], ["ln", "#ff8a65", "your by date"]])) + "<span>dot = best date for that choice</span></div>";
         h += '<svg viewBox="0 0 ' + W + " " + H + '" class="pay" style="height:220px;max-width:700px">' + sv + "</svg>";
         // table
-        h += '<div class="tw"><table><tr><th style="text-align:left">Choice</th><th>Best date</th><th>P/L on best date</th><th>P/L on your by date' + (d.by ? " (" + d.by + ")" : "") + "</th></tr>";
+        h += '<div class="tw"><table><tr><th style="text-align:left">Choice</th><th>Best date</th><th>P/L on best date</th><th>P/L on your by date' + (d.by ? " (" + esc(d.by) + ")" : "") + "</th></tr>";
         d.choices.forEach(function (c) {
           h += '<tr><td style="text-align:left">' + esc(c.label) + "</td><td>" + (c.kind === "sell" ? "now" : c.best_date) + "</td><td>" + m(c.best_pl) + "</td><td>" + m(c.by_pl) + "</td></tr>";
         });
@@ -4918,7 +4923,7 @@ function drawAccum() {
           var t = Math.min(1, Math.abs(v) / mx);
           return "background:" + (v >= 0 ? "hsl(168," + Math.round(40 + 20 * t) + "%," + Math.round(14 + 24 * t) + "%)" : "hsl(1," + Math.round(40 + 25 * t) + "%," + Math.round(14 + 26 * t) + "%)");
         };
-        h += '<div class="exps"><label class="fl">Matrix for <select data-bdsel="' + a.id + '">' + d.choices.map(function (x, j) {
+        h += '<div class="exps"><label class="fl">Matrix for <select data-bdsel="' + esc(a.id) + '">' + d.choices.map(function (x, j) {
           return '<option value="' + j + '"' + (j === sel ? " selected" : "") + ">" + esc(x.label) + "</option>";
         }).join("") + '</select></label><button type="button" class="today" data-bdtoday="1" title="Scroll back to the first date">Today</button></div>';
         h += '<div class="lgd"><span>P/L: <span class="sw" style="background:hsl(1,65%,40%)"></span>loss ' + usd(-mx) + '<span class="gb" style="background:linear-gradient(90deg,hsl(1,65%,40%),hsl(0,0%,10%),hsl(168,60%,38%))"></span>gain ' + usd(mx) + '</span><span>blank = after this choice expires</span><span>outlined column = your by date</span></div>';
@@ -5654,10 +5659,26 @@ function drawAccum() {
           }),
         ]);
       }
+      function tickerOn() {
+        return !document.hidden && (typeof VIEW === "undefined" || VIEW.v === "ticker");
+      }
+      /* a skipped refresh catches up when the Ticker view or the tab comes back */
+      function tickerWake() {
+        if (S.skipped && tickerOn()) {
+          S.skipped = false;
+          refresh().then(schedule, schedule);
+        }
+      }
+      document.addEventListener("visibilitychange", tickerWake);
+      new MutationObserver(tickerWake).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
       function schedule() {
         clearTimeout(S.timer);
         S.timer = setTimeout(
           function () {
+            if (!tickerOn()) {
+              S.skipped = true;
+              return;
+            }
             refresh().then(schedule, schedule);
           },
           S.state === "regular" ? 60000 : 300000,
@@ -5711,7 +5732,7 @@ function drawAccum() {
             ? (a.roll_all || a.rolls || [])
                 .map(function (r) {
                   return (
-                    '<option value="' + r.occ + '">' + r.exp + " " + n(r.strike, r.strike % 1 ? 2 : 0) + a.pos.cp + "</option>"
+                    '<option value="' + esc(r.occ) + '">' + esc(r.exp) + " " + n(r.strike, r.strike % 1 ? 2 : 0) + esc(a.pos.cp) + "</option>"
                   );
                 })
                 .join("")
@@ -5773,7 +5794,7 @@ function drawAccum() {
           "). Best 5%: " + pc(st.best5) + " or more. Worst 5%: " + pc(st.worst5) + " or worse.</div>" +
           '<div class="tw"><table><tr><th style="text-align:left">Gap</th><th>Stock move</th><th>New contract ($, ' + d.contracts + " contract" + (d.contracts > 1 ? "s" : "") + ")</th><th>Plan B</th></tr>";
         d.gap_usd.forEach(function (g) {
-          h += '<tr><td style="text-align:left">' + g.label + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td><td>" + (g.usd >= 0 ? "misses " + usd(g.usd) : "avoids " + usd(-g.usd)) + "</td></tr>";
+          h += '<tr><td style="text-align:left">' + esc(g.label) + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td><td>" + (g.usd >= 0 ? "misses " + usd(g.usd) : "avoids " + usd(-g.usd)) + "</td></tr>";
         });
         h += "</table></div>";
         h += '<div class="pos"><b>Verdict.</b> ' + esc(d.verdict[0]) + " " + esc(d.verdict[1]) + "</div>";
@@ -5842,7 +5863,7 @@ function drawAccum() {
           ". Average gain plan B misses: <b>" + usd(w.avg_missed) + "</b>. Average loss it avoids: <b>" + usd(w.avg_avoided) + "</b>.</div>" +
           '<div class="tw"><table><tr><th style="text-align:left">Weekend</th><th>Monday gap</th><th>' + esc(w.pos_label) + " ($, " + w.contracts + ' contract' + (w.contracts > 1 ? "s" : "") + ")</th></tr>";
         w.gap_usd.forEach(function (g) {
-          h += '<tr><td style="text-align:left">' + g.label + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td></tr>";
+          h += '<tr><td style="text-align:left">' + esc(g.label) + "</td><td>" + pc(g.gap) + "</td><td>" + cl(g.usd) + "</td></tr>";
         });
         h += "</table></div>";
         h += '<div class="pos"><b>Weekend verdict.</b> ' + esc(w.verdict) + "</div>";
@@ -6158,7 +6179,7 @@ function drawAccum() {
         var d = r.d, m = function (x) { return '<span class="' + plc(x) + '">' + usd(x, 1) + "</span>"; };
         h += '<div class="note">' + esc(d.vol.verdict) + " Cost basis used: your paper fill price plus fees (" + m2(p.avg) + " per share).</div><ol class=\"rk\">";
         d.top.forEach(function (x) {
-          h += '<li class="' + x.kind + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + "</li>";
+          h += '<li class="' + esc(x.kind) + '"><b>' + esc(x.label) + "</b>: " + esc(x.reason) + "</li>";
         });
         h += "</ol>";
         ["up", "flat", "down"].forEach(function (k) {
@@ -6187,8 +6208,8 @@ function drawAccum() {
         else {
           h += '<div class="tw"><table><tr><th style="text-align:left">Contract</th><th>Qty</th><th>Avg cost</th><th>Mark (mid)</th><th>Value</th><th>P/L</th><th>%</th><th></th></tr>';
           d.positions.forEach(function (p) {
-            h += '<tr><td style="text-align:left">' + esc(p.label) + (p.gfv_until ? '<div class="note" style="color:#f0b429">bought with unsettled cash until ' + p.gfv_until + ": selling before then is a good-faith violation</div>" : "") + "</td><td>" + p.qty + "</td><td>" + m2(p.avg) + "</td><td>" + (p.mark == null ? "n/a" : m2(p.mark)) + (p.stale ? " (last)" : "") + "</td><td>" + m2(p.value) + '</td><td class="' + plc(p.pl) + '">' + m2(p.pl, 1) + '</td><td class="' + plc(p.pl) + '">' + (p.pct == null ? "n/a" : (p.pct >= 0 ? "+" : "") + n(p.pct, 1) + "%") +
-              '</td><td><button type="button" data-pp="sell|' + p.id + '">Sell ticket</button> <button type="button" data-pp="rec|' + p.id + '">Best moves</button></td></tr>';
+            h += '<tr><td style="text-align:left">' + esc(p.label) + (p.gfv_until ? '<div class="note" style="color:#f0b429">bought with unsettled cash until ' + esc(p.gfv_until) + ": selling before then is a good-faith violation</div>" : "") + "</td><td>" + p.qty + "</td><td>" + m2(p.avg) + "</td><td>" + (p.mark == null ? "n/a" : m2(p.mark)) + (p.stale ? " (last)" : "") + "</td><td>" + m2(p.value) + '</td><td class="' + plc(p.pl) + '">' + m2(p.pl, 1) + '</td><td class="' + plc(p.pl) + '">' + (p.pct == null ? "n/a" : (p.pct >= 0 ? "+" : "") + n(p.pct, 1) + "%") +
+              '</td><td><button type="button" data-pp="sell|' + esc(p.id) + '">Sell ticket</button> <button type="button" data-pp="rec|' + esc(p.id) + '">Best moves</button></td></tr>';
           });
           h += "</table></div>";
           d.positions.forEach(function (p) {
@@ -6478,7 +6499,8 @@ function drawAccum() {
       syncKind();
       loadFinra();
       buildY();
-      refresh().then(schedule, schedule);
+      if (/^#(markets|watch|grid|finder|gamma|positions|strat)$/.test(location.hash)) S.skipped = true;
+      else refresh().then(schedule, schedule);
     </script>
   <script>
   /* ===== 2026-12-01 additions: views (Markets, Watchlist), chart indicators, IV history from snapshots, news ===== */
@@ -6718,7 +6740,7 @@ function drawAccum() {
         .map(function (r) {
           return (
             '<div class="hx" data-sym="' +
-            r.sym +
+            esc(r.sym) +
             '" style="background:' +
             heatCol(r[MKP], cap) +
             '"><div class="s">' +
@@ -6728,7 +6750,7 @@ function drawAccum() {
               ? "-"
               : (r[MKP] > 0 ? "+" : "") + n(r[MKP], 2) + "%") +
             '</div><div class="s">' +
-            r.sym +
+            esc(r.sym) +
             " " +
             px(r.last) +
             "</div></div>"
@@ -7385,7 +7407,7 @@ function drawAccum() {
                 .map(function (i) {
                   return (
                     '<li><a href="' +
-                    esc(i.link) +
+                    esc(/^https?:\/\//i.test(i.link || "") ? i.link : "#") +
                     '" target="_blank" rel="noopener noreferrer">' +
                     esc(i.title) +
                     '</a> <span class="mut">' +
@@ -7676,10 +7698,10 @@ function drawAccum() {
         card(
           "Term shape",
           sh
-            ? '<span class="' + (sh.state === "backwardation" ? "dn" : sh.state === "contango" ? "up" : "") + '">' + sh.state + "</span>" + '<div class="note">' + sh.front.slice(5) + " " + n(sh.front_iv, 1) + " vs " + sh.back.slice(5) + " " + n(sh.back_iv, 1) + "</div>"
+            ? '<span class="' + (sh.state === "backwardation" ? "dn" : sh.state === "contango" ? "up" : "") + '">' + esc(sh.state) + "</span>" + '<div class="note">' + esc(sh.front.slice(5)) + " " + n(sh.front_iv, 1) + " vs " + esc(sh.back.slice(5)) + " " + n(sh.back_iv, 1) + "</div>"
             : 'n/a<div class="note">no expiration 21+ days out</div>',
         ) +
-        card("RR25 " + (sel0 ? sel0.exp.slice(5) : ""), sel0 && sel0.rr25 != null ? (sel0.rr25 > 0 ? "+" : "") + n(sel0.rr25, 1) + '<div class="note">' + (sel0.rr25 < 0 ? "puts richer" : "calls richer") + "</div>" : "n/a") +
+        card("RR25 " + (sel0 ? esc(sel0.exp.slice(5)) : ""), sel0 && sel0.rr25 != null ? (sel0.rr25 > 0 ? "+" : "") + n(sel0.rr25, 1) + '<div class="note">' + (sel0.rr25 < 0 ? "puts richer" : "calls richer") + "</div>" : "n/a") +
         card("Fly25 " + (sel0 ? sel0.exp.slice(5) : ""), sel0 && sel0.fly25 != null ? n(sel0.fly25 + 0, 1).replace(/^-0\.0$/, "0.0") : "n/a"),
     );
     /* term chart */
@@ -7778,7 +7800,7 @@ function drawAccum() {
         return x.skew.length >= 4;
       }).map(function (x) {
         var i = VSEL.indexOf(x.exp);
-        return '<button type="button" data-x="' + x.exp + '" class="' + (i >= 0 ? "on" : "") + '">' + (i >= 0 ? '<i style="background:' + L2C[i] + '"></i>' : "") + x.exp.slice(5) + "</button>";
+        return '<button type="button" data-x="' + esc(x.exp) + '" class="' + (i >= 0 ? "on" : "") + '">' + (i >= 0 ? '<i style="background:' + L2C[i] + '"></i>' : "") + esc(x.exp.slice(5)) + "</button>";
       }).join(""),
     );
     /* skew chart */
@@ -7849,7 +7871,7 @@ function drawAccum() {
       $("vTbl"),
       '<tr><th>Expiration</th><th>DTE</th><th>ATM IV</th><th class="l3ph">25d put</th><th class="l3ph">25d call</th><th>RR25</th><th class="l3ph">Fly25</th><th>vs 1 day</th><th>vs 1 week</th></tr>' +
         d.exps.map(function (x) {
-          return "<tr><td>" + x.exp + (x.extra ? ' <span class="mut" data-tip="Added monthly expiration (term curve only)">+</span>' : "") + "</td><td>" + x.dte + "</td><td>" + n(x.atm, 1) + '</td><td class="l3ph">' + n(x.p25, 1) + '</td><td class="l3ph">' + n(x.c25, 1) + "</td><td>" + (x.rr25 == null ? "n/a" : (x.rr25 > 0 ? "+" : "") + n(x.rr25, 1)) + '</td><td class="l3ph">' + n(x.fly25, 1).replace(/^-0\.0$/, "0.0") + "</td><td>" + dlt(x.exp, x.atm, "1 day ago") + "</td><td>" + dlt(x.exp, x.atm, "1 week ago") + "</td></tr>";
+          return "<tr><td>" + esc(x.exp) + (x.extra ? ' <span class="mut" data-tip="Added monthly expiration (term curve only)">+</span>' : "") + "</td><td>" + x.dte + "</td><td>" + n(x.atm, 1) + '</td><td class="l3ph">' + n(x.p25, 1) + '</td><td class="l3ph">' + n(x.c25, 1) + "</td><td>" + (x.rr25 == null ? "n/a" : (x.rr25 > 0 ? "+" : "") + n(x.rr25, 1)) + '</td><td class="l3ph">' + n(x.fly25, 1).replace(/^-0\.0$/, "0.0") + "</td><td>" + dlt(x.exp, x.atm, "1 day ago") + "</td><td>" + dlt(x.exp, x.atm, "1 week ago") + "</td></tr>";
         }).join(""),
     );
     l3drawRR(d);
@@ -7921,7 +7943,7 @@ function drawAccum() {
     });
     var es = $("hExp"),
       want = '<option value="">All saved expirations</option>' + d.exps.map(function (e) {
-        return '<option value="' + e + '">' + e + "</option>";
+        return '<option value="' + esc(e) + '">' + esc(e) + "</option>";
       }).join("");
     if (es._w !== want) {
       es.innerHTML = want;
@@ -8429,7 +8451,7 @@ function drawAccum() {
           var soon = x.days != null && x.days <= 7;
           var ratio = x.em_pct && x.avg_move ? x.em_pct / x.avg_move : null;
           return (
-            "<tr>" + s + '<td data-l="Report">' + (soon ? '<span class="chip">ER</span>' : "") + x.date + '</td><td data-l="Days">' + x.days + "</td>" +
+            "<tr>" + s + '<td data-l="Report">' + (soon ? '<span class="chip">ER</span>' : "") + esc(x.date) + '</td><td data-l="Days">' + x.days + "</td>" +
             (x.em_pct != null
               ? '<td data-l="Expected move"><b>&plusmn;' + n(x.em_pct, 1) + "%</b> ($" + n(x.straddle) + ")" + (x.quoted ? "" : ' <span class="chip" data-tip="No live bid/ask on the ATM pair; uses last trades">LAST</span>') + '</td><td data-l="Range">' + n(x.lo) + " to " + n(x.hi) + '</td><td data-l="Straddle">' + n(x.strike, x.strike % 1 ? 1 : 0) + ' C+P</td><td data-l="Exp">' + x.exp + '</td><td data-l="ATM IV">' + (x.iv ? n(x.iv * 100, 0) + "%" : "n/a") + "</td>"
               : '<td colspan="5" class="mut">' + esc(x.err || "No listed expiration after the report") + "</td>") +
@@ -9078,7 +9100,7 @@ function l3drawEW() {
       '</td><td data-l="Move">' +
       em +
       '</td><td data-l="Exp">' +
-      (x.exp ? x.exp.slice(5) : "-") +
+      (x.exp ? esc(x.exp.slice(5)) : "-") +
       '</td><td data-l="IV">' +
       (x.iv ? n(x.iv * 100, 0) + "%" : "-") +
       "</td></tr>";
@@ -9547,7 +9569,7 @@ function f4draw() {
         .map(function (e) {
           return (
             '<button type="button" data-e="' +
-            e +
+            esc(e) +
             '"' +
             (e === d.by ? ' class="on"' : "") +
             ">" +
@@ -10137,7 +10159,7 @@ function g5draw() {
         .map(function (x) {
           return (
             '<button type="button" data-e="' +
-            x.exp +
+            esc(x.exp) +
             '"' +
             (x.exp === G5.exp ? ' class="on"' : "") +
             ">" +
@@ -10358,7 +10380,7 @@ function g5table() {
     .map(function (x) {
       return (
         '<tr data-r="' +
-        x.exp +
+        esc(x.exp) +
         '" class="' +
         (x.exp === G5.exp ? "f4on" : "") +
         '"><td class="ek">' +
@@ -10747,10 +10769,10 @@ function b6draw() {
           '<td data-l="" class="b6act">' +
           (i.error
             ? ""
-            : '<button type="button" data-bd="' + i.id + '">Builder</button>' +
-              '<button type="button" data-ed="' + i.id + '">Edit</button>') +
+            : '<button type="button" data-bd="' + esc(i.id) + '">Builder</button>' +
+              '<button type="button" data-ed="' + esc(i.id) + '">Edit</button>') +
           '<button type="button" data-cl="' +
-          i.id +
+          esc(i.id) +
           '">Close</button></td>';
       if (i.error)
         return (
@@ -11619,7 +11641,7 @@ function s7draw() {
         .map(function (e) {
           return (
             '<button type="button" data-e="' +
-            e +
+            esc(e) +
             '"' +
             (S7.exp === e ? ' class="on"' : "") +
             ">" +
