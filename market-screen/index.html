@@ -1994,6 +1994,29 @@ body[data-view="positions"] #vBook {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
+/* ===== layer 25 (2026-12-03): morning view, journal ===== */
+body[data-view="morning"] #stick,
+body[data-view="morning"] main,
+body[data-view="morning"] #jump {
+  display: none;
+}
+body[data-view="morning"] #vMorn {
+  display: block;
+}
+#m25Err:empty,
+#j25Err:empty {
+  padding: 0;
+}
+#j25 input,
+#j25 select {
+  background: var(--p2);
+  color: var(--tx);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 6px;
+  max-width: 100%;
+  min-width: 0;
+}
 /* ===== layer 14 (2026-12-02): unusual activity view, per-ticker scenario moves ===== */
 body[data-view="unusual"] #stick,
 body[data-view="unusual"] main,
@@ -10863,8 +10886,10 @@ function b6item(id) {
   );
 }
 /* layer 13: running total P/L of closed trades (curve from /api/closed) */
-rzWatch($("p6CC"), function () { if (B6.d) b6curve(B6.d.curve); });
+rzWatch($("p6CC"), function () { if (B6cv) b6curve(B6cv); });   /* L25: the closed-trade curve comes from /api/closed, not /api/book */
+var B6cv = null;
 function b6curve(cv) {
+  B6cv = cv;
   var pts = (cv && cv.pts) || [],
     el = $("p6CC");
   if (pts.length < 2) {
@@ -10936,6 +10961,7 @@ function b6closed() {
     var st = d.stats,
       tr = d.trades || [];
     $("p6CTH").classList.toggle("hide", !tr.length);
+    if (window.j25load) window.j25load();
     if (!tr.length || !st) {
       setHTML($("p6CC"), "");
       setHTML($("p6CBy"), "");
@@ -11799,6 +11825,7 @@ function b6scGo() {
       });
   });
 }
+rzWatch($("p6ScC"), function () { if (SC.seq && !$("p6ScW").classList.contains("hide")) b6scGo(); });   /* L25: redraw the scenario chart after a window resize (refetches once) */
 ["scM", "scD", "scI"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     b6scLab();
@@ -13201,10 +13228,673 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
   window.l24load();
 })();
 
-  /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
+/* ===== layer 25 (2026-12-03): trade journal extras on Positions (strategy tag, entry and exit reason, stats by tag). Needs /api/journal; hides when the server lacks it ===== */
+(function () {
+  var J = { d: null, seq: 0, open: false };
+  var TAGS = [
+    "Long call",
+    "Long put",
+    "Spread",
+    "Covered call",
+    "Cash-secured put",
+    "Earnings play",
+    "Hedge",
+    "Roll",
+    "Shares",
+  ];
+  var EXITS = [
+    "Target hit",
+    "Cut loss",
+    "Time / theta",
+    "Earnings done",
+    "Rolled",
+    "Expired",
+    "Assigned",
+    "Other",
+  ];
+  var host = document.createElement("div");
+  host.id = "j25";
+  $("p6CT").parentNode.insertAdjacentElement("afterend", host);
+  function f2(x) {
+    return x == null || isNaN(x) ? "n/a" : n(x, 2);
+  }
+  function dl(x) {
+    return x == null
+      ? "n/a"
+      : '<span class="' + b6c(x) + '">' + b6d(x, 0) + "</span>";
+  }
+  function grp(title, rows, head) {
+    if (!rows.length) return "";
+    return (
+      '<div class="tw"><table class="l3card f4tbl"><tr class="hd"><th>' +
+      esc(head) +
+      "</th><th>Trades</th><th>Win rate</th><th>P/L</th><th>Avg win</th><th>Avg loss</th><th>Profit factor</th><th>Per trade</th></tr>" +
+      rows
+        .map(function (r) {
+          return (
+            '<tr><td class="ek" data-l="' +
+            esc(head) +
+            '">' +
+            esc(r.key) +
+            '</td><td data-l="Trades">' +
+            r.n +
+            '</td><td data-l="Win rate">' +
+            (r.win_rate == null ? "n/a" : n(r.win_rate, 0) + "%") +
+            '</td><td data-l="P/L" class="' +
+            b6c(r.total_pl) +
+            '">' +
+            b6d(r.total_pl, 0) +
+            '</td><td data-l="Avg win">' +
+            dl(r.avg_win) +
+            '</td><td data-l="Avg loss">' +
+            dl(r.avg_loss) +
+            '</td><td data-l="Profit factor">' +
+            f2(r.profit_factor) +
+            '</td><td data-l="Per trade" class="' +
+            b6c(r.expectancy) +
+            '">' +
+            b6d(r.expectancy, 0) +
+            "</td></tr>"
+          );
+        })
+        .join("") +
+      "</table></div>"
+    );
+  }
+  function opts(list, cur) {
+    return (
+      '<option value=""></option>' +
+      list
+        .concat(cur && list.indexOf(cur) < 0 ? [cur] : [])
+        .map(function (x) {
+          return (
+            '<option value="' +
+            esc(x) +
+            '"' +
+            (x === cur ? " selected" : "") +
+            ">" +
+            esc(x) +
+            "</option>"
+          );
+        })
+        .join("")
+    );
+  }
+  function draw() {
+    var d = J.d;
+    if (!d) return setHTML(host, "");
+    var st = d.stats,
+      c = function (l, v, s) {
+        return (
+          '<div class="f4c"><div class="mut">' +
+          esc(l) +
+          "</div><b>" +
+          v +
+          "</b>" +
+          (s ? '<div class="mut">' + esc(s) + "</div>" : "") +
+          "</div>"
+        );
+      };
+    var bt = d.best,
+      wt = d.worst;
+    var all = d.tags.concat(
+      TAGS.filter(function (t) {
+        return d.tags.indexOf(t) < 0;
+      }),
+    );
+    var html =
+      '<h4>Journal <span class="note">strategy and reasons</span></h4>' +
+      '<div class="f4sum">' +
+      c("Profit factor", f2(st.profit_factor), "gross wins / gross losses") +
+      c("Per trade", dl(st.expectancy), "average P/L, expectancy") +
+      c("Payoff ratio", f2(st.payoff), "average win / average loss") +
+      c(
+        "Longest losing run",
+        d.max_lose_streak + " trade" + (d.max_lose_streak === 1 ? "" : "s"),
+        "in a row",
+      ) +
+      (bt
+        ? c(
+            "Best trade",
+            '<span class="up">' + b6d(bt.pl, 0) + "</span>",
+            bt.label,
+          )
+        : "") +
+      (wt && wt.pl < 0
+        ? c(
+            "Worst trade",
+            '<span class="dn">' + b6d(wt.pl, 0) + "</span>",
+            wt.label,
+          )
+        : "") +
+      "</div>" +
+      (d.by_tag.length
+        ? "<h4>By strategy</h4>" + grp("", d.by_tag, "Strategy")
+        : "") +
+      (d.by_exit.length
+        ? "<h4>By exit reason</h4>" + grp("", d.by_exit, "Exit reason")
+        : "") +
+      (d.by_month.length > 1
+        ? "<h4>By month</h4>" + grp("", d.by_month, "Month")
+        : "") +
+      '<details class="how" id="j25D"' +
+      (J.open ? " open" : "") +
+      "><summary>Tag trades (strategy, entry reason, exit reason)</summary>" +
+      '<datalist id="j25Tags">' +
+      all
+        .map(function (t) {
+          return '<option value="' + esc(t) + '"></option>';
+        })
+        .join("") +
+      "</datalist>" +
+      '<div class="err" id="j25Err"></div><div class="tw"><table class="l3card f4tbl">' +
+      '<tr class="hd"><th>Trade</th><th>P/L</th><th>Strategy</th><th>Exit reason</th><th>Entry reason</th><th></th></tr>' +
+      d.trades
+        .slice(0, 40)
+        .map(function (t) {
+          var id = esc(t.id);
+          return (
+            '<tr data-jid="' +
+            id +
+            '"><td class="ek" data-l="Trade">' +
+            esc(t.label) +
+            ' <span class="mut">' +
+            esc(f4ex(t.closed)) +
+            "</span>" +
+            '</td><td data-l="P/L" class="' +
+            b6c(t.pl) +
+            '">' +
+            (t.pl == null ? "n/a" : b6d(t.pl, 0)) +
+            '</td><td data-l="Strategy"><input data-f="tag" list="j25Tags" maxlength="30" aria-label="Strategy" value="' +
+            esc(t.tag || "") +
+            '" /></td>' +
+            '<td data-l="Exit reason"><select data-f="why_out" aria-label="Exit reason">' +
+            opts(EXITS, t.why_out || "") +
+            "</select></td>" +
+            '<td data-l="Entry reason"><input data-f="why_in" maxlength="200" aria-label="Entry reason" value="' +
+            esc(t.why_in || "") +
+            '" /></td>' +
+            '<td><button type="button" data-save="' +
+            id +
+            '">Save</button></td></tr>'
+          );
+        })
+        .join("") +
+      "</table></div>" +
+      '<div class="note">Strategy and exit reason feed the tables above. Saved in data\\closed-trades.json. Shows the 40 newest trades.</div></details>';
+    setHTML(host, html);
+  }
+  window.j25load = function () {
+    var my = ++J.seq;
+    return api("/api/journal").then(function (d) {
+      if (my !== J.seq) return;
+      if (
+        !d ||
+        d.error ||
+        !Array.isArray(d.trades) ||
+        !d.stats ||
+        !d.trades.length
+      ) {
+        /* old server (404) or no trades: stay hidden */
+        J.d = null;
+        return draw();
+      }
+      if (host.contains(document.activeElement) && J.d)
+        return; /* do not redraw under a field being edited */
+      J.d = d;
+      draw();
+    });
+  };
+  host.addEventListener(
+    "toggle",
+    function (e) {
+      if (e.target.id === "j25D") J.open = e.target.open;
+    },
+    true,
+  );
+  host.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-save]");
+    if (!b) return;
+    var tr = b.closest("tr"),
+      body = { id: b.getAttribute("data-save") };
+    Array.prototype.forEach.call(
+      tr.querySelectorAll("[data-f]"),
+      function (el) {
+        body[el.getAttribute("data-f")] = el.value;
+      },
+    );
+    b.disabled = true;
+    apiFetch("/api/journal/note", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (d) {
+        b.disabled = false;
+        $("j25Err").textContent = d.error || "";
+        if (d.error) return;
+        J.d = null;
+        b.blur();
+        return window.j25load();
+      })
+      .catch(function () {
+        b.disabled = false;
+        $("j25Err").textContent = "Could not save. Is the server running?";
+      });
+  });
+})();
+/* ===== layer 25 (2026-12-03): Morning summary view (#morning); page only, uses routes the old server has ===== */
+(function () {
+  var v = document.createElement("section");
+  v.className = "view";
+  v.id = "vMorn";
+  v.innerHTML =
+    '<div class="panel"><h3>Morning summary <span class="note" id="m25Note"></span></h3>' +
+    '<div class="err" id="m25Err"></div>' +
+    '<div class="f4sum" id="m25Book"></div>' +
+    '<h4>Expiring in 7 days <span class="note" id="m25ExN"></span></h4>' +
+    '<div class="tw"><table class="l3card f4tbl" id="m25Ex"></table></div>' +
+    '<h4>Earnings in 7 days <span class="note" id="m25EaN"></span></h4>' +
+    '<div class="tw"><table class="l3card f4tbl" id="m25Ea"></table></div>' +
+    '<h4>Moves since the last close <span class="note" id="m25MvN"></span></h4>' +
+    '<div class="tw"><table class="l3card f4tbl" id="m25Mv"></table></div>' +
+    '<h4>Alerts <span class="note" id="m25AlN"></span></h4>' +
+    '<div class="tw"><table class="l3card f4tbl" id="m25Al"></table></div>' +
+    '<div style="margin-top:8px"><button type="button" id="m25R">Reload</button></div>' +
+    '<details class="how"><summary>How this works</summary><div class="note">' +
+    "<p><b>What it is.</b> One page for the start of the day, built from your Positions, Watchlist and alert rules. Nothing is saved and nothing is sent.</p>" +
+    "<p><b>Expiring.</b> Every option you hold with 7 days or less left. ITM / OTM compares the stock price with the strike. A sold leg that is ITM is an assignment risk.</p>" +
+    "<p><b>Earnings.</b> Report dates within 7 days for the tickers you hold, then the watchlist. Legs through = your option legs that expire on or after the report day. Move = the straddle expected move.</p>" +
+    "<p><b>Moves.</b> Each held and watched ticker against its last close, biggest first. Book est. = your net delta dollars in that ticker times the move. It ignores gamma and IV, so it is a first guess; the Positions scenario gives the full reprice.</p>" +
+    "<p><b>Alerts.</b> Scanner rule hits from the last two days, scanner rules that are true now, and price watches that are hit or near.</p></div></details></div>";
+  document.querySelector("#vWatch").insertAdjacentElement("beforebegin", v);
+  var nb = document.createElement("button");
+  nb.type = "button";
+  nb.dataset.v = "morning";
+  nb.textContent = "Morning";
+  $("views").insertBefore(nb, $("views").firstChild);
+})();
+var M25 = { seq: 0, busy: false };
+function m25pct(x) {
+  return x == null || isNaN(x)
+    ? "n/a"
+    : '<span class="' +
+        b6c(x) +
+        '">' +
+        (x >= 0 ? "+" : "") +
+        n(x, 2) +
+        "%</span>";
+}
+function m25ago(days) {
+  var d = new Date(etToday() + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+function m25load() {
+  var my = ++M25.seq;
+  M25.busy = true;
+  var ok = function (d) {
+    return d && !d.error ? d : null;
+  };
+  Promise.all([
+    api("/api/holdings"),
+    api("/api/earnings"),
+    api("/api/tickers"),
+    api("/api/rules"),
+    api("/api/alerts"),
+  ]).then(function (r) {
+    if (my !== M25.seq) return;
+    var h = ok(r[0]),
+      ea = ok(r[1]),
+      tk = ok(r[2]),
+      ru = ok(r[3]),
+      al = ok(r[4]);
+    var held = {};
+    ((h && h.items) || []).forEach(function (i) {
+      if (!i.error) (held[i.sym] = held[i.sym] || []).push(i);
+    });
+    /* one source for every ticker: /api/quote (last, including pre-market, against the prior close) */
+    var syms = Object.keys(held);
+    ((tk && tk.items) || []).forEach(function (t) {
+      if (!t.error && syms.indexOf(t.sym) < 0) syms.push(t.sym);
+    });
+    syms = syms.slice(0, 25);
+    Promise.all(
+      syms.map(function (s) {
+        return api("/api/quote?sym=" + encodeURIComponent(s));
+      }),
+    ).then(function (qs) {
+      if (my !== M25.seq) return;
+      M25.busy = false;
+      var mv = {};
+      qs.forEach(function (q, k) {
+        if (q && !q.error && q.pct != null) mv[syms[k]] = { last: q.last, pct: q.pct };
+      });
+      m25draw(h, ea, mv, held, ru, al, !!(h || ea || tk || ru || al));
+    });
+  });
+}
+function m25draw(h, ea, mv, held, ru, al, any) {
+  $("m25Err").textContent = any
+    ? ""
+    : "No data from the server. Is MattOffice on and Tailscale up?";
+  var items = h
+    ? h.items.filter(function (i) {
+        return !i.error;
+      })
+    : [];
+  var t = h && h.total;
+  var c = function (l, x, sub) {
+    return (
+      '<div class="f4c"><div class="mut">' +
+      esc(l) +
+      "</div><b>" +
+      x +
+      "</b>" +
+      (sub ? '<div class="mut">' + esc(sub) + "</div>" : "") +
+      "</div>"
+    );
+  };
+  setHTML(
+    $("m25Book"),
+    h && t
+      ? c(
+          "Book value",
+          "$" + n(t.value, 0),
+          items.length + " position" + (items.length === 1 ? "" : "s"),
+        ) +
+          c(
+            "P/L vs entry",
+            '<span class="' + b6c(t.pl) + '">' + b6d(t.pl, 0) + "</span>",
+            "open positions",
+          ) +
+          c(
+            "Net delta",
+            b6d(t.delta_usd, 0),
+            "stock-equivalent dollars",
+          ) +
+          c(
+            "Theta / day",
+            '<span class="' +
+              b6c(t.theta_day) +
+              '">' +
+              b6d(t.theta_day) +
+              "</span>",
+            "time decay today",
+          )
+      : "",
+  );
+  /* expiring */
+  var ex = items
+    .filter(function (i) {
+      return i.kind === "option" && i.dte != null && i.dte <= 7;
+    })
+    .sort(function (a, b) {
+      return a.dte - b.dte;
+    });
+  setHTML(
+    $("m25ExN"),
+    esc(
+      h
+        ? ex.length
+          ? ex.length + " leg" + (ex.length === 1 ? "" : "s")
+          : "none"
+        : "",
+    ),
+  );
+  setHTML(
+    $("m25Ex"),
+    ex.length
+      ? '<tr class="hd"><th>Position</th><th>Expires</th><th>Qty</th><th>Stock vs strike</th><th>Mark</th><th>P/L</th></tr>' +
+          ex
+            .map(function (i) {
+              var itm = i.cp === "C" ? i.spot > i.strike : i.spot < i.strike;
+              var gap = (Math.abs(i.spot - i.strike) / i.spot) * 100;
+              var risk =
+                itm && i.side === "S"
+                  ? ' <span class="chip">ASSIGNMENT RISK</span>'
+                  : "";
+              return (
+                '<tr><td class="ek" data-l="Position">' +
+                esc(i.label) +
+                risk +
+                '</td><td data-l="Expires">' +
+                (i.dte <= 0
+                  ? "TODAY"
+                  : i.dte === 1
+                    ? "tomorrow"
+                    : esc(i.dte + " days")) +
+                " " +
+                esc(f4ex(i.exp)) +
+                '</td><td data-l="Qty">' +
+                n(i.qty, 0) +
+                '</td><td data-l="Stock vs strike">' +
+                (itm ? "ITM " : "OTM ") +
+                n(gap, 1) +
+                "% ($" +
+                n(i.spot) +
+                " vs $" +
+                n(i.strike) +
+                ')</td><td data-l="Mark">$' +
+                n(i.price) +
+                '</td><td data-l="P/L" class="' +
+                b6c(i.pl) +
+                '">' +
+                b6d(i.pl, 0) +
+                "</td></tr>"
+              );
+            })
+            .join("")
+      : "",
+  );
+  /* earnings */
+  var rows = ea
+    ? ea.items
+        .filter(function (e) {
+          return e.date && e.days != null && e.days >= 0 && e.days <= 7;
+        })
+        .sort(function (a, b) {
+          return (
+            (held[a.sym] ? 0 : 1) - (held[b.sym] ? 0 : 1) ||
+            a.days - b.days ||
+            (a.sym < b.sym ? -1 : 1)
+          );
+        })
+    : [];
+  setHTML(
+    $("m25EaN"),
+    esc(
+      ea
+        ? rows.length
+          ? rows.length + " ticker" + (rows.length === 1 ? "" : "s")
+          : "none"
+        : "",
+    ),
+  );
+  setHTML(
+    $("m25Ea"),
+    rows.length
+      ? '<tr class="hd"><th>Ticker</th><th>Report</th><th>When</th><th>Move</th><th>Legs through</th><th>Delta $</th></tr>' +
+          rows
+            .map(function (e) {
+              var hs = held[e.sym] || [];
+              var legs = hs.filter(function (i) {
+                return i.kind === "option" && i.exp >= e.date;
+              }).length;
+              var dl = hs.reduce(function (a, i) {
+                return a + (i.delta_usd || 0);
+              }, 0);
+              return (
+                '<tr><td class="ek" data-l="Ticker">' +
+                esc(e.sym) +
+                (hs.length ? ' <span class="chip">HELD</span>' : "") +
+                '</td><td data-l="Report">' +
+                esc(f4ex(e.date)) +
+                " (" +
+                (e.days === 0
+                  ? "today"
+                  : e.days === 1
+                    ? "tomorrow"
+                    : esc(e.days + " days")) +
+                ')</td><td data-l="When">' +
+                esc(e.when || "") +
+                '</td><td data-l="Move">' +
+                (e.em_pct == null ? "n/a" : "&plusmn;" + n(e.em_pct, 1) + "%") +
+                '</td><td data-l="Legs through">' +
+                (hs.length ? legs : "&mdash;") +
+                '</td><td data-l="Delta $">' +
+                (hs.length ? b6d(dl, 0) : "&mdash;") +
+                "</td></tr>"
+              );
+            })
+            .join("")
+      : "",
+  );
+  /* moves */
+  var ms = Object.keys(mv)
+    .map(function (s) {
+      var hs = held[s] || [];
+      var dl = hs.reduce(function (a, i) {
+        return a + (i.delta_usd || 0);
+      }, 0);
+      return {
+        s: s,
+        last: mv[s].last,
+        pct: mv[s].pct,
+        held: hs.length > 0,
+        est: hs.length ? (dl * mv[s].pct) / 100 : null,
+      };
+    })
+    .sort(function (a, b) {
+      return Math.abs(b.pct) - Math.abs(a.pct);
+    });
+  var est = ms.reduce(function (a, m) {
+    return a + (m.est || 0);
+  }, 0);
+  setHTML($("m25MvN"), ms.length ? "est. book effect " + b6d(est, 0) : "");
+  setHTML(
+    $("m25Mv"),
+    ms.length
+      ? '<tr class="hd"><th>Ticker</th><th>Last</th><th>Change</th><th>Book est.</th></tr>' +
+          ms
+            .map(function (m) {
+              return (
+                '<tr><td class="ek" data-l="Ticker">' +
+                esc(m.s) +
+                (m.held ? ' <span class="chip">HELD</span>' : "") +
+                '</td><td data-l="Last">$' +
+                n(m.last) +
+                '</td><td data-l="Change">' +
+                m25pct(m.pct) +
+                '</td><td data-l="Book est." class="' +
+                b6c(m.est) +
+                '">' +
+                (m.est == null ? "&mdash;" : b6d(m.est, 0)) +
+                "</td></tr>"
+              );
+            })
+            .join("")
+      : "",
+  );
+  /* alerts */
+  var since = m25ago(1),
+    out = [];
+  ((ru && ru.hits) || []).forEach(function (x) {
+    if (String(x.t || "").slice(0, 10) >= since)
+      out.push(["Rule hit", x.text, x.detail, x.t]);
+  });
+  ((ru && ru.rules) || []).forEach(function (x) {
+    if (x.hit) out.push(["Rule true now", x.text, x.detail, ""]);
+  });
+  ((al && al.rules) || []).forEach(function (x) {
+    var lab = x.label || x.sym;
+    if (x.hit)
+      out.push([
+        "Price watch hit",
+        lab + " " + x.type + " " + (x.value == null ? "" : x.value),
+        x.last == null ? "" : "last $" + n(x.last),
+        "",
+      ]);
+    else if (x.near)
+      out.push([
+        "Price watch near",
+        lab + " " + x.type + " " + (x.value == null ? "" : x.value),
+        x.dist == null ? "" : n(Math.abs(x.dist), 1) + "% away",
+        "",
+      ]);
+  });
+  setHTML(
+    $("m25AlN"),
+    esc(
+      ru || al
+        ? out.length
+          ? out.length + " item" + (out.length === 1 ? "" : "s")
+          : "none"
+        : "",
+    ),
+  );
+  setHTML(
+    $("m25Al"),
+    out.length
+      ? '<tr class="hd"><th>Kind</th><th>Alert</th><th>Detail</th><th>When</th></tr>' +
+          out
+            .map(function (o) {
+              return (
+                '<tr><td data-l="Kind">' +
+                esc(o[0]) +
+                '</td><td class="ek" data-l="Alert">' +
+                esc(o[1]) +
+                '</td><td data-l="Detail">' +
+                esc(o[2] || "") +
+                '</td><td data-l="When">' +
+                esc(o[3] || "") +
+                "</td></tr>"
+              );
+            })
+            .join("")
+      : "",
+  );
+  setHTML(
+    $("m25Note"),
+    esc(
+      (S.state === "regular"
+        ? "market open"
+        : "market " + (S.state || "closed")) +
+        " · " +
+        (h ? h.asof : ""),
+    ),
+  );
+}
+$("m25R").addEventListener("click", m25load);
+setInterval(function () {
+  if (!document.hidden && VIEW.v === "morning" && !M25.busy) m25load();
+}, 120000);
+var _setView25 = setView;
+setView = function (v, push) {
+  if (v === "morning") {
+    VIEW.v = v;
+    document.body.dataset.view = v;
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#views button"),
+      function (b) {
+        b.classList.toggle("on", b.dataset.v === v);
+      },
+    );
+    if (push) msNav("#morning");
+    window.scrollTo(0, 0);
+    if (!M25.busy) m25load();
+    hdrSync();
+    return;
+  }
+  _setView25(v, push);
+};
+  /* start in the view named by the URL hash (#morning, #markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
   function hashView() {
     var v = location.hash.slice(1);
-    return /^(markets|watch|grid|finder|gamma|positions|strat|unusual)$/.test(v) ? v : "ticker";
+    return /^(morning|markets|watch|grid|finder|gamma|positions|strat|unusual)$/.test(v) ? v : "ticker";
   }
   setView(hashView(), false);
   function navSeek() {
