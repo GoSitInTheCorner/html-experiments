@@ -2073,6 +2073,7 @@ body[data-view="unusual"] #vUnu {
 #p6ScT td .u14ov {
   color: #f0b429;
 }
+[role="button"]:focus-visible { outline: 2px solid #4da3ff; outline-offset: 1px; }
 </style>
   </head>
   <body>
@@ -2539,19 +2540,14 @@ body[data-view="unusual"] #vUnu {
           })
           .join("");
       }
-      function localToday() {
-        var d = new Date();
-        return (
-          d.getFullYear() +
-          "-" +
-          String(d.getMonth() + 1).padStart(2, "0") +
-          "-" +
-          String(d.getDate()).padStart(2, "0")
-        );
+      /* the market date is the New York date, whatever the browser's time zone (L22) */
+      var ETDF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+      function etToday() {
+        return ETDF.format(new Date());
       }
       /* nearest expiration on or after today (else the last one) */
       function nearestExp(list) {
-        var t = localToday(),
+        var t = etToday(),
           s = list.slice().sort();
         for (var i = 0; i < s.length; i++) if (s[i] >= t) return s[i];
         return s[s.length - 1];
@@ -5146,16 +5142,10 @@ function drawAccum() {
       }
       /* ---------------- peak-and-dip planner ---------------- */
       function isoPlus(days) {
-        var d = new Date();
-        d.setDate(d.getDate() + days);
-        while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-        return (
-          d.getFullYear() +
-          "-" +
-          String(d.getMonth() + 1).padStart(2, "0") +
-          "-" +
-          String(d.getDate()).padStart(2, "0")
-        );
+        var p = etToday().split("-"),
+          d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days));
+        while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+        return d.toISOString().slice(0, 10);
       }
       function fillPlanner() {
         var calls = ADV.filter(function (a) {
@@ -5689,7 +5679,7 @@ function drawAccum() {
             gw.scrollLeft = 0;
             gw.scrollTop = 0;
           } else if (k[0] === "date") {
-            $(k[1]).value = localToday();
+            $(k[1]).value = etToday();
           } else if (k[0] === "expin" && OD) {
             $(k[1]).value = nearestExp(OD.exps);
           } else if (k[0] === "exp" && OD) {
@@ -5739,6 +5729,7 @@ function drawAccum() {
         }
         if (t.dataset && t.dataset.occ) {
           var on = watching[t.dataset.occ];
+          if (on && !confirm("Remove " + t.dataset.occ + " from the watchlist?")) return;
           (on
             ? apiFetch("/api/watch?occ=" + encodeURIComponent(t.dataset.occ), {
                 method: "DELETE",
@@ -5769,7 +5760,8 @@ function drawAccum() {
               tr.classList.remove("flash");
             }, 1500);
           }
-        } else if (t.dataset && t.dataset.rm) {
+        } else if (t.dataset && t.dataset.rm && !t.classList.contains("wx")) {   /* the .wx buttons belong to the Watchlist handler */
+          if (!confirm("Remove " + t.dataset.rm + " from the watchlist?")) return;
           apiFetch("/api/watch?occ=" + encodeURIComponent(t.dataset.rm), {
             method: "DELETE",
           }).then(function () {
@@ -5816,7 +5808,7 @@ function drawAccum() {
           loadAdv(),
           loadChart(),
           loadCandles(),
-          loadPaper(),
+          paperPost("/api/paper/tick").then(loadPaper),
           loadHold().then(function () {
             return Promise.all([loadFlow(), loadAccum()]);
           }),
@@ -6452,9 +6444,10 @@ function drawAccum() {
           openTicket({ sym: S.sym, qty: Math.max(1, Math.round(parseFloat($("paperQty").value) || 1)), legs: [{ act: "Buy to Open", exp: OD.exp, strike: kk, cp: cp, bid: q.bid || 0, ask: q.ask || 0 }], otype: "Limit", note: "Opened from Paper trading. Press Paper trade to place it in the simulated account." });
         } else if (t.dataset.pp) {
           var z = t.dataset.pp.split("|"), p = PP && PP.positions.filter(function (x) { return x.id === z[1]; })[0];
-          if (z[0] === "cancel")
+          if (z[0] === "cancel") {
+            if (!confirm("Cancel paper order " + z[1] + "?")) return;
             apiFetch("/api/paper/order?id=" + encodeURIComponent(z[1]), { method: "DELETE" }).then(function (r) { return r.json(); }).then(function (r) { if (r.error) $("paperErr").textContent = r.error; else { PP = r; drawPaper(); sums(); } });
-          else if (z[0] === "sell" && p)
+          } else if (z[0] === "sell" && p)
             openTicket({ sym: p.sym, qty: p.qty, legs: [{ act: "Sell to Close", exp: p.exp, strike: p.strike, cp: p.cp, bid: p.bid || 0, ask: p.ask || 0 }], otype: "Limit", loss: p.pl < 0, note: "Opened from a paper position." });
           else if (z[0] === "rec" && p) {
             S.prec[p.id] = { busy: true };
@@ -6999,7 +6992,7 @@ function drawAccum() {
   function daysTo(iso) {
     if (!iso) return null;
     return Math.round(
-      (new Date(iso + "T12:00:00") - new Date(localToday() + "T12:00:00")) /
+      (new Date(iso + "T12:00:00") - new Date(etToday() + "T12:00:00")) /
         864e5,
     );
   }
@@ -7160,6 +7153,7 @@ function drawAccum() {
       drawWl();
     }
     if (rm) {
+      if (!confirm("Remove " + rm.dataset.rm + " from the watchlist?")) return;
       apiFetch("/api/tickers?sym=" + encodeURIComponent(rm.dataset.rm), {
         method: "DELETE",
       }).then(loadWl);
@@ -9224,7 +9218,7 @@ function l3drawEW() {
     " · as of " +
     d.asof;
   var DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    today = localToday(),
+    today = etToday(),
     h =
       '<tr class="hd"><th>Ticker</th><th>Company</th><th>When</th><th>Mkt cap</th><th>EPS est.</th><th>Expected move</th><th>Expiration</th><th>ATM IV</th></tr>',
     day = null;
@@ -9617,12 +9611,8 @@ l3loadAlerts();
 })();
 var F4 = { d: null, sel: null, tab: "s", sort: null, busy: false, all: false };
 /* expiration label: MM-DD, plus the year when it is 11+ months out */
-function f4today() {
-  var n = new Date();
-  return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2);
-}
 function f4ex(e) {
-  return f4days(f4today(), e) > 330 ? e.slice(5) + " '" + e.slice(2, 4) : e.slice(5);
+  return f4days(etToday(), e) > 330 ? e.slice(5) + " '" + e.slice(2, 4) : e.slice(5);
 }
 
 /* Black-Scholes call/put price; r matches the server (RISK_FREE 0.045) */
@@ -11627,7 +11617,7 @@ function b6sc() {
   if (+$("scD").value > mx) $("scD").value = mx;
   b6scLab();
   b6scGo();
-  var ek = new Date().toDateString() + "|" + ok.map(function (i) { return i.id + ":" + (i.qty || i.contracts || i.shares || ""); }).join(",");
+  var ek = etToday() + "|" + ok.map(function (i) { return i.id + ":" + (i.qty || i.contracts || i.shares || ""); }).join(",");
   if (ek !== B6.ebKey) {   /* the earnings table changes with the day and the book, not with each price poll */
     B6.ebKey = ek;
     b6eb();
@@ -11900,7 +11890,7 @@ function s7kf(k) {
 }
 function s7dte(iso) {
   return Math.round(
-    (Date.parse(iso + "T12:00:00") - Date.parse(localToday() + "T12:00:00")) /
+    (Date.parse(iso + "T12:00:00") - Date.parse(etToday() + "T12:00:00")) /
       864e5,
   );
 }
@@ -12978,8 +12968,7 @@ function s19take(d) {
 function s19load() {
   if (S19.busy) return Promise.resolve();
   S19.busy = true;
-  return api("/api/rules")
-    .then(s19take)
+  return s19send("POST", "/api/rules/check")
     .then(
       function () {
         S19.busy = false;
@@ -13045,9 +13034,11 @@ $("s19F").addEventListener("submit", function (e) {
 $("pRules").addEventListener("click", function (e) {
   var b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.s19rm)
-    s19send("DELETE", "/api/rules?id=" + encodeURIComponent(b.dataset.s19rm));
-  else if (b.id === "s19Clr") s19send("DELETE", "/api/rules?hits=1");
+  if (b.dataset.s19rm) {
+    if (confirm("Delete this alert rule?")) s19send("DELETE", "/api/rules?id=" + encodeURIComponent(b.dataset.s19rm));
+  } else if (b.id === "s19Clr") {
+    if (confirm("Clear the alert history?")) s19send("DELETE", "/api/rules?hits=1");
+  }
 });
 s19form();
 s19load();
@@ -13084,5 +13075,34 @@ var s19tick = 0;
     })
     .catch(function () {});
 </script>
-  </body>
+  <script>
+/* L22 keyboard access: span, div, th and tr controls get role=button and tabindex=0; Enter or Space clicks them. */
+(function () {
+  var SEL = ".star, .sh, .mkx .ix, .heat .hx, span.sym, .symchips span, .f4pk, th[data-k], .f4tbl tr[data-r], td[data-ge], span[data-sym], span[data-rm]";
+  var t = null;
+  function mark() {
+    t = null;
+    var a = document.querySelectorAll(SEL);
+    for (var i = 0; i < a.length; i++) {
+      var e = a[i];
+      if (e.hasAttribute("tabindex") || e.tagName === "BUTTON" || e.tagName === "A") continue;
+      e.setAttribute("role", "button");
+      e.setAttribute("tabindex", "0");
+    }
+  }
+  function later() {
+    if (!t) t = setTimeout(mark, 150);
+  }
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  mark();
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if ((e.key === "Enter" || e.key === " ") && el && el.getAttribute && el.getAttribute("role") === "button" && el.tagName !== "BUTTON") {
+      e.preventDefault();
+      el.click();
+    }
+  });
+})();
+</script>
+</body>
 </html>
