@@ -2700,11 +2700,11 @@ function drawYr() {
 function loadChart() {
   var rq = S.sym + "|" + S.yr;
   return api("/api/chart?sym=" + encodeURIComponent(S.sym) + "&rng=" + S.yr).then(function (d) {
+    if (rq !== S.sym + "|" + S.yr) return;
     if (d.error) {
       $("ychg").innerHTML = '<span class="err">' + esc(d.error) + "</span>";
       return;
     }
-    if (rq !== S.sym + "|" + S.yr) return;
     if (!ych) buildY();
     var up = d.change >= 0,
       col = up ? "#26a69a" : "#ef5350",
@@ -6781,6 +6781,7 @@ function drawAccum() {
     ["m1", "1M", 10],
     ["ytd", "YTD", 30],
   ];
+  if (!MKPER.some(function (p) { return p[0] === MKP; })) MKP = "d1";   /* ignore a bad saved value */
   function loadMarkets() {
     return api("/api/market").then(function (d) {
       if (d.error) {
@@ -10937,7 +10938,7 @@ function b6closed() {
             return (
               '<tr><td class="ek">' + esc(t.label) + '</td><td data-l="Qty">' + n(t.qty, t.qty % 1 ? 2 : 0) +
               '</td><td data-l="Entry">$' + n(t.entry) + '</td><td data-l="Exit">' + (t.exit == null ? "n/a" : "$" + n(t.exit)) +
-              '</td><td data-l="P/L" class="' + b6c(t.pl) + '">' + (t.pl == null ? "n/a" : b6d(t.pl) + ' <span class="mut">' + (t.pl_pct >= 0 ? "+" : "") + n(t.pl_pct, 0) + "%</span>") +
+              '</td><td data-l="P/L" class="' + b6c(t.pl) + '">' + (t.pl == null ? "n/a" : b6d(t.pl) + (t.pl_pct == null ? "" : ' <span class="mut">' + (t.pl_pct >= 0 ? "+" : "") + n(t.pl_pct, 0) + "%</span>")) +
               '</td><td data-l="Days held">' + (t.days == null ? "&mdash;" : t.days) + '</td><td data-l="Closed">' + b6day(t.closed) + "</td></tr>"
             );
           })
@@ -10962,6 +10963,7 @@ function b6load() {
     B6.d = d;
     if (B6.sel && !(b6item(B6.sel) || {}).grid) B6.sel = "";
     b6draw();
+    b6sc();   /* scenario and earnings tables follow new data only, not a row tap */
   });
 }
 function b6draw() {
@@ -11284,7 +11286,6 @@ function b6grid() {
       "</tr>";
   });
   setHTML($("p6Wh"), h);
-  b6sc();
 }
 function b6kind() {
   var o = $("p6Kind").value === "option";
@@ -11490,7 +11491,9 @@ function b6roll(it) {
   var el = $("p6Roll");
   setHTML(el, '<div class="note">Pricing rolls for ' + esc(it.label) + "...</div>");
   el.scrollIntoView({ block: "nearest" });
+  var seq = (B6.rollSeq = (B6.rollSeq || 0) + 1);
   api("/api/roll?id=" + encodeURIComponent(it.id)).then(function (d) {
+    if (seq !== B6.rollSeq) return;   /* a newer roll click, or Hide, came after this one */
     if (d.error) {
       setHTML(el, '<div class="pos"><div class="b13h"><b>Roll pricing</b><button type="button" data-rx="1">Hide</button></div><div class="err">' + esc(d.error) + "</div></div>");
       return;
@@ -11536,7 +11539,10 @@ function b6roll(it) {
   });
 }
 $("p6Roll").addEventListener("click", function (e) {
-  if (e.target.closest("button[data-rx]")) setHTML($("p6Roll"), "");
+  if (e.target.closest("button[data-rx]")) {
+    B6.rollSeq = (B6.rollSeq || 0) + 1;
+    setHTML($("p6Roll"), "");
+  }
   var lb = e.target.closest("button[data-lb]");
   if (lb) b14build(+lb.dataset.lb);
 });
@@ -11621,7 +11627,11 @@ function b6sc() {
   if (+$("scD").value > mx) $("scD").value = mx;
   b6scLab();
   b6scGo();
-  b6eb();
+  var ek = new Date().toDateString() + "|" + ok.map(function (i) { return i.id + ":" + (i.qty || i.contracts || i.shares || ""); }).join(",");
+  if (ek !== B6.ebKey) {   /* the earnings table changes with the day and the book, not with each price poll */
+    B6.ebKey = ek;
+    b6eb();
+  }
 }
 /* ===== layer 17 (2026-12-02): whole book through each ticker's next earnings ===== */
 function b6eb() {
@@ -11658,7 +11668,7 @@ function b6eb() {
       '<tr class="b6tot"><td class="ek"><b>Book</b></td><td><span class="mut">with IV drop</span></td>' + cells(d.total.crush) + '</tr><tr class="b6tot mut"><td></td><td><span class="mut">IV unchanged</span></td>' + cells(d.total.flat) + "</tr>";
     setHTML($("p6EbN"), esc("P/L against entry just after each report · " + d.asof));
     setHTML($("p6Eb"), '<tr class="hd"><th>Report</th><th></th>' + lab.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows);
-    setHTML($("p6EbS"), "Move = the straddle expected move of the ticker. IV drop removes the implied report variance from every leg that outlives it (never below half the leg IV)." + (d.skipped.length ? " Left out: " + esc(d.skipped.map(function (x) { return x.sym + " (" + x.why + ")"; }).join("; ")) + "." : ""));
+    setHTML($("p6EbS"), "Move = the straddle expected move of the ticker. IV drop removes the implied report variance from every leg that outlives it (never below half the leg IV)." + ((d.skipped || []).length ? " Left out: " + esc(d.skipped.map(function (x) { return x.sym + " (" + x.why + ")"; }).join("; ")) + "." : ""));
   });
 }
 function b6scGo() {
@@ -11798,6 +11808,7 @@ setView = function (v, push) {
     );
     if (push) msNav("#positions");
     if (!$("p6Sym").value) $("p6Sym").value = S.sym || "GME";
+    B6.ebKey = "";
     if (!B6.busy) b6load();
     hdrSync();
     return;
@@ -11997,13 +12008,16 @@ function s7need(exps, cb) {
   });
   if (!miss.length) return cb();
   setHTML($("s7Note"), "Loading strikes...");
+  var seq = (S7.nSeq = (S7.nSeq || 0) + 1),
+    sym = S7.d.sym;
   api(
     "/api/strat?sym=" +
-      encodeURIComponent(S7.d.sym) +
+      encodeURIComponent(sym) +
       "&need=" +
       encodeURIComponent(miss.join(",")),
   ).then(function (m) {
-    if (m.strikes && S7.d && m.sym === S7.d.sym)
+    if (seq !== S7.nSeq || !S7.d || S7.d.sym !== sym) return;   /* a newer request or another symbol took over */
+    if (m.strikes && m.sym === sym)
       Object.keys(m.strikes).forEach(function (e) {
         S7.d.strikes[e] = m.strikes[e];
         if (m.ivs && m.ivs[e]) (S7.d.ivs = S7.d.ivs || {})[e] = m.ivs[e];
