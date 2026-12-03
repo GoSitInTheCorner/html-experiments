@@ -4573,7 +4573,8 @@ function drawAccum() {
           '<div class="rl r' + r.action + '"><span class="ra">' + r.action + "</span> <b>" + esc(i.label) +
           "</b> x" + i.qty + " | credit $" + n(i.cost) + " | mark $" + n(i.mark) + " | " +
           (r.captured_pct == null ? "" : n(r.captured_pct, 0) + "% captured | ") + r.dte + " days | delta " +
-          (r.delta == null ? "n/a" : n(Math.abs(r.delta), 2)) + "<ul>" +
+          (r.delta == null ? "n/a" : n(Math.abs(r.delta), 2)) +
+          (r.div ? ' | <span class="' + (r.div.risk ? "err" : "mut") + '">ex-div ' + esc(r.div.ex.slice(5)) + " $" + n(r.div.amt) + " vs time value $" + n(r.div.extrinsic) + (r.div.risk ? " EARLY-ASSIGNMENT RISK" : "") + "</span>" : "") + "<ul>" +
           r.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul></div>"
         );
       };
@@ -7854,7 +7855,10 @@ function drawAccum() {
             : 'n/a<div class="note">no expiration 21+ days out</div>',
         ) +
         card("RR25 " + (sel0 ? esc(sel0.exp.slice(5)) : ""), sel0 && sel0.rr25 != null ? (sel0.rr25 > 0 ? "+" : "") + n(sel0.rr25, 1) + '<div class="note">' + (sel0.rr25 < 0 ? "puts richer" : "calls richer") + "</div>" : "n/a") +
-        card("Fly25 " + (sel0 ? sel0.exp.slice(5) : ""), sel0 && sel0.fly25 != null ? n(sel0.fly25 + 0, 1).replace(/^-0\.0$/, "0.0") : "n/a"),
+        card("Fly25 " + (sel0 ? sel0.exp.slice(5) : ""), sel0 && sel0.fly25 != null ? n(sel0.fly25 + 0, 1).replace(/^-0\.0$/, "0.0") : "n/a") +
+        (d.earn ? card("Earnings IV bump " + esc(d.earn.date.slice(5)), d.earn.bump != null
+          ? "+" + n(d.earn.bump, 1) + ' pts<div class="note">' + esc(d.earn.exp.slice(5)) + " ATM IV " + n(d.earn.iv, 1) + "% vs " + n(d.earn.base, 1) + "% without the report; implied move about " + n(d.earn.move_pct, 1) + "%</div>"
+          : "n/a" + '<div class="note">' + (d.earn.exp ? "no clean bump from the listed expirations" : "no listed expiration holds the report") + "</div>") : ""),
     );
     /* term chart */
     var ser = [],
@@ -7871,6 +7875,14 @@ function drawAccum() {
     }).map(function (x) {
       return [x.dte, x.atm];
     });
+    var er = d.earn,
+      e1 = null;
+    if (er && er.base != null) {
+      e1 = d.exps.filter(function (x) {
+        return x.exp === er.exp;
+      })[0];
+      if (e1) all.push([e1.dte, er.base]);
+    }
     var pc = ["#8a93a0", "#f0b429", "#c678dd"];
     d.prior.forEach(function (p, i) {
       var pts = p.term.filter(function (x) {
@@ -7901,7 +7913,7 @@ function drawAccum() {
       var xmax = Math.max.apply(null, allf.map(function (q) {
         return q[0];
       }));
-      setHTML($("vTLeg"), lgdS(lg) + (xtraPts.length ? '<span><svg width="10" height="10"><circle cx="5" cy="5" r="3" fill="#12151a" stroke="#4da3ff" stroke-width="1.5"/></svg> added monthly</span>' : ""));
+      setHTML($("vTLeg"), lgdS(lg) + (xtraPts.length ? '<span><svg width="10" height="10"><circle cx="5" cy="5" r="3" fill="#12151a" stroke="#4da3ff" stroke-width="1.5"/></svg> added monthly</span>' : "") + (er && er.base != null && e1 ? '<span><svg width="10" height="10"><circle cx="5" cy="5" r="3" fill="#f0b429"/></svg> IV without the report (' + esc(er.exp.slice(5)) + "); dashed = bump</span>" : ""));
       /* square-root day axis: the near weeks spread out and a year still fits */
       var sq = function (q) {
         return [Math.sqrt(q[0]), q[1], q[2]];
@@ -7924,6 +7936,7 @@ function drawAccum() {
           return v + "%";
         },
         hl: d.iv30 ? [{ y: d.iv30, c: "#3a414c", t: "IV30" }] : [],
+        vl: er && er.dte >= 1 && er.dte <= xmax * 1.03 ? [{ x: Math.sqrt(er.dte), c: "#f0b429", t: "report " + er.date.slice(5) }] : [],
         series: ser.map(function (s) {
           s.pts = s.pts.filter(function (q) {
             return q[0] >= 1 && q[0] <= xcut;
@@ -7931,6 +7944,20 @@ function drawAccum() {
           return s;
         }),
       });
+      /* earnings bump: amber dot at the baseline IV (no report), dashed up to the real first-expiry IV */
+      if (er && er.base != null && e1 && e1.atm != null) {
+        var W2 = l2w($("vTerm")),
+          xm2 = Math.sqrt(xmax * 1.03),
+          ya2 = Math.max(0, y0 - pad),
+          yb2 = y1 + pad,
+          bx = 40 + (Math.sqrt(e1.dte) / xm2) * (W2 - 48),
+          yy = function (v) {
+            return 8 + (1 - (v - ya2) / (yb2 - ya2 || 1)) * (220 - 28);
+          };
+        $("vTerm").querySelector("svg").insertAdjacentHTML("beforeend",
+          '<line x1="' + bx.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y1="' + yy(er.base).toFixed(1) + '" y2="' + yy(e1.atm).toFixed(1) + '" stroke="#f0b429" stroke-width="2" stroke-dasharray="3 2" pointer-events="none"/>' +
+          '<circle cx="' + bx.toFixed(1) + '" cy="' + yy(er.base).toFixed(1) + '" r="3" fill="#f0b429" pointer-events="none"/>');
+      }
       /* open dots on the added monthly expirations */
       if (xtraPts.length) {
         var tsv = $("vTerm").querySelector("svg"),
