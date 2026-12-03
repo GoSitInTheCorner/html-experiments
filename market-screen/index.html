@@ -1988,6 +1988,61 @@ body[data-view="positions"] #vBook {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
+/* ===== layer 14 (2026-12-02): unusual activity view, per-ticker scenario moves ===== */
+body[data-view="unusual"] #stick,
+body[data-view="unusual"] main,
+body[data-view="unusual"] #jump {
+  display: none;
+}
+body[data-view="unusual"] #vUnu {
+  display: block;
+}
+#u14Err:empty {
+  padding: 0;
+}
+#vUnu .f4form select {
+  background: var(--p2);
+  color: var(--tx);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+#vUnu label.chk {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx);
+  font-size: 12px;
+  height: 28px;
+}
+#vUnu tr.u14fl td:first-child {
+  box-shadow: inset 3px 0 0 #f0b429;
+}
+#vUnu .u14s-ask {
+  color: #26a69a;
+}
+#vUnu .u14s-bid {
+  color: #ef5350;
+}
+.b14tk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 4px 0 8px;
+  align-items: flex-end;
+}
+.b14tk label {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  color: var(--mut);
+  gap: 2px;
+}
+.b14tk input {
+  width: 74px;
+}
+#p6ScT td .u14ov {
+  color: #f0b429;
+}
 </style>
   </head>
   <body>
@@ -10611,7 +10666,8 @@ function hdrSync() {
     '<label>Stock move <b id="scMv">0%</b><input type="range" id="scM" min="-50" max="50" step="1" value="0" /></label>' +
     '<label>Days ahead <b id="scDv">today</b><input type="range" id="scD" min="0" max="30" step="1" value="0" /></label>' +
     '<label>IV change <b id="scIv">0 pts</b><input type="range" id="scI" min="-50" max="100" step="1" value="0" /></label>' +
-    '</div><div class="err" id="p6ScE"></div><div><button type="button" id="scRst">Reset sliders</button></div>' +
+    '</div><div class="note">Own move per ticker (optional; empty = the Stock move slider):</div><div class="b14tk" id="p6ScTk"></div>' +
+    '<div class="err" id="p6ScE"></div><div><button type="button" id="scRst">Reset sliders</button></div>' +
     '<div class="f4sum" id="p6ScS"></div><div id="p6ScC"></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6ScT"></table></div></div>' +
     '<h4 id="p6CTH">Closed trades <span class="note" id="p6CTN"></span></h4>' +
@@ -11333,6 +11389,7 @@ function b6roll(it) {
       setHTML(el, '<div class="pos"><div class="b13h"><b>Roll pricing</b><button type="button" data-rx="1">Hide</button></div><div class="err">' + esc(d.error) + "</div></div>");
       return;
     }
+    B6.roll = d;
     var c = d.cur,
       sold = d.side === "S",
       tag = { close: "5:30 PM", last: "LAST" },
@@ -11340,10 +11397,10 @@ function b6roll(it) {
         return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
       },
       rows = d.cands
-        .map(function (x) {
+        .map(function (x, i) {
           var st = x.step === 0 ? (x.strike === c.strike ? "same strike" : "nearest") : (x.step > 0 ? "+" : "") + x.step + " strike" + (Math.abs(x.step) > 1 ? "s" : "");
           return (
-            '<tr class="' + (x.flag ? "b13fl" : "") + '"><td class="ek">' + esc(b6day(x.exp)) + ' <span class="mut">' + x.dte + "d (+" + x.extra_days + ")</span></td>" +
+            '<tr class="' + (x.flag ? "b13fl" : "") + '"><td class="ek">' + esc(b6day(x.exp)) + ' <span class="mut">' + (x.same ? "same expiry, " + x.dte + "d" : x.dte + "d (+" + x.extra_days + ")") + "</span></td>" +
             '<td data-l="Strike">$' + esc(String(x.strike)) + ' <span class="mut">' + esc(st) + "</span>" + (x.itm ? ' <span class="chip">ITM</span>' : "") + "</td>" +
             '<td data-l="Price">$' + n(x.mid) + (tag[x.src] ? ' <span class="mut">' + tag[x.src] + "</span>" : "") + "</td>" +
             '<td data-l="Net mid" class="' + b6c(x.net_usd) + '"><b>' + b6d(x.net_usd) + '</b> <span class="mut">' + b6d(x.net, 2) + "/sh</span></td>" +
@@ -11352,7 +11409,7 @@ function b6roll(it) {
             '<td data-l="Chance OTM">' + n(x.p_otm * 100, 0) + "%</td>" +
             '<td data-l="Theta $/day" class="' + b6c(x.theta_usd) + '">' + b6d(x.theta_usd) + "</td>" +
             '<td data-l="$ per extra day">' + (x.per_day_usd == null ? "n/a" : b6d(x.per_day_usd, 2)) + "</td>" +
-            "<td data-l=\"\">" + (x.flag ? '<span class="chip" data-tip="Credit, and delta no higher than now">credit, less delta</span>' : "") + "</td></tr>"
+            "<td data-l=\"\">" + (x.flag ? '<span class="chip" data-tip="Credit, and delta no higher than now">credit, less delta</span> ' : "") + '<button type="button" data-lb="' + i + '">Builder</button>' + "</td></tr>"
           );
         })
         .join("");
@@ -11368,14 +11425,35 @@ function b6roll(it) {
         (d.cands.length
           ? '<div class="tw"><table class="l3card f4tbl"><tr class="hd"><th>Expiry</th><th>Strike</th><th>Price</th><th>Net mid</th><th>Net natural</th><th>Delta</th><th>Chance OTM</th><th>Theta $/day</th><th>$ per extra day</th><th></th></tr>' + rows + "</table></div>"
           : '<div class="note">No later expirations are listed within 100 days.</div>') +
-        '<div class="note">Net = ' + (sold ? "new premium minus the cost to buy this leg back" : "what you get for this leg minus what the new one costs") + "; plus = credit. " + esc(d.mode === "live" ? "Live quotes." : "Market closed: 5:30 PM prices, so Natural is n/a.") + " As of " + esc(d.asof) + ". Fixed screen, not advice.</div></div>",
+        '<div class="note">Net = ' + (sold ? "new premium minus the cost to buy this leg back" : "what you get for this leg minus what the new one costs") + "; plus = credit. " + esc(d.mode === "live" ? "Live quotes." : "Market closed: 5:30 PM prices, so Natural is n/a.") + " As of " + esc(d.asof) + ". Builder opens the roll as 2 legs (close this leg, open the new one). Fixed screen, not advice.</div></div>",
     );
   });
 }
 $("p6Roll").addEventListener("click", function (e) {
   if (e.target.closest("button[data-rx]")) setHTML($("p6Roll"), "");
+  var lb = e.target.closest("button[data-lb]");
+  if (lb) b14build(+lb.dataset.lb);
 });
-var SC = { t: null, seq: 0 };
+/* layer 14: open one priced roll in the Strategy builder as 2 legs: close the old leg, open the new one (same quantity) */
+function b14build(i) {
+  var d = B6.roll,
+    x = d && d.cands[i];
+  if (!x) return;
+  var sold = d.side === "S";
+  S7.sym = d.sym;
+  S7.legs = [
+    { side: sold ? "B" : "S", qty: d.qty, cp: d.cp, exp: d.cur.exp, k: d.cur.strike },
+    { side: sold ? "S" : "B", qty: d.qty, cp: d.cp, exp: x.exp, k: x.strike },
+  ];
+  S7.tpl = "";
+  S7.exp = [d.cur.exp, x.exp].sort()[0];
+  S7.auto = false;
+  S7.d = null;
+  $("s7Sym").value = S7.sym;
+  setView("strat", true);
+  s7load();
+}
+var SC = { t: null, seq: 0, syms: "" };
 function b6scLab() {
   var m = +$("scM").value,
     d = +$("scD").value,
@@ -11383,6 +11461,39 @@ function b6scLab() {
   $("scMv").textContent = (m > 0 ? "+" : "") + m + "%";
   $("scDv").textContent = d ? "+" + d + " d" : "today";
   $("scIv").textContent = (iv > 0 ? "+" : "") + iv + " pts";
+  Array.prototype.forEach.call(document.querySelectorAll("#p6ScTk input"), function (i) {
+    i.placeholder = (m > 0 ? "+" : "") + m + "%";
+  });
+}
+/* layer 14: one number box per ticker in the book; a typed value replaces the slider for that ticker */
+function b14tk(ok) {
+  var syms = [];
+  ok.forEach(function (i) {
+    if (syms.indexOf(i.sym) < 0) syms.push(i.sym);
+  });
+  syms.sort();
+  var key = syms.join(",");
+  if (SC.syms === key) return;
+  SC.syms = key;
+  var old = {};
+  Array.prototype.forEach.call(document.querySelectorAll("#p6ScTk input"), function (i) {
+    old[i.dataset.sct] = i.value;
+  });
+  setHTML(
+    $("p6ScTk"),
+    syms
+      .map(function (y) {
+        return '<label>' + esc(y) + '<input type="number" inputmode="decimal" step="1" min="-50" max="50" data-sct="' + esc(y) + '" value="' + esc(old[y] || "") + '" /></label>';
+      })
+      .join(""),
+  );
+}
+function b14moves() {
+  var o = [];
+  Array.prototype.forEach.call(document.querySelectorAll("#p6ScTk input"), function (i) {
+    if (i.value !== "" && isFinite(+i.value)) o.push(i.dataset.sct + ":" + i.value);
+  });
+  return o.join(",");
 }
 function b6sc() {
   var ok = B6.d.items.filter(function (i) {
@@ -11398,6 +11509,7 @@ function b6sc() {
     );
   $("p6ScW").classList.toggle("hide", !ok.length);
   if (!ok.length) return;
+  b14tk(ok);
   $("scD").max = mx || 1;
   $("scD").disabled = !mx;
   if (+$("scD").value > mx) $("scD").value = mx;
@@ -11405,7 +11517,7 @@ function b6sc() {
   b6scGo();
 }
 function b6scGo() {
-  var q = "move=" + encodeURIComponent($("scM").value) + "&days=" + encodeURIComponent($("scD").value) + "&ivchg=" + encodeURIComponent($("scI").value),
+  var q = "move=" + encodeURIComponent($("scM").value) + "&days=" + encodeURIComponent($("scD").value) + "&ivchg=" + encodeURIComponent($("scI").value) + (b14moves() ? "&moves=" + encodeURIComponent(b14moves()) : ""),
     seq = ++SC.seq;
   api("/api/scenario?" + q).then(function (d) {
     if (seq !== SC.seq) return;
@@ -11432,7 +11544,7 @@ function b6scGo() {
           .map(function (r) {
             return (
               '<tr><td class="ek">' + esc(r.label) + (r.expired ? ' <span class="chip">expired</span>' : "") + "</td>" +
-              '<td data-l="Stock">$' + n(r.spot_sc) + "</td>" +
+              '<td data-l="Stock">$' + n(r.spot_sc) + ' <span class="' + (r.override ? "u14ov" : "mut") + '">(' + (r.move > 0 ? "+" : "") + n(r.move, r.move % 1 ? 1 : 0) + "%" + (r.override ? " own" : "") + ")</span></td>" +
               '<td data-l="Value now">' + b6d(r.value_now, 0) + "</td>" +
               '<td data-l="Value then">' + b6d(r.value, 0) + "</td>" +
               '<td data-l="Change" class="' + b6c(r.change) + '">' + b6d(r.change, 0) + "</td>" +
@@ -11453,7 +11565,19 @@ function b6scGo() {
       hi = Math.max.apply(null, ys),
       pad = (hi - lo || 1) * 0.08,
       mv = Math.max(-30, Math.min(30, d.move));
+    var own = Object.keys(d.moves || {});
     el.innerHTML =
+      (own.length
+        ? '<div class="note">Curve: the Stock move slider sweeps the x axis; ' +
+          esc(
+            own
+              .map(function (k) {
+                return k + " stays at " + (d.moves[k] > 0 ? "+" : "") + n(d.moves[k], d.moves[k] % 1 ? 1 : 0) + "%";
+              })
+              .join(", "),
+          ) +
+          ".</div>"
+        : "") +
       '<div class="lgd">' +
       lgdS([
         ["#8a93a0", "today (IV and date unchanged)", 1],
@@ -11501,7 +11625,14 @@ function b6scGo() {
     SC.t = setTimeout(b6scGo, 150);
   });
 });
+$("p6ScTk").addEventListener("input", function () {
+  clearTimeout(SC.t);
+  SC.t = setTimeout(b6scGo, 250);
+});
 $("scRst").addEventListener("click", function () {
+  Array.prototype.forEach.call(document.querySelectorAll("#p6ScTk input"), function (i) {
+    i.value = "";
+  });
   $("scM").value = 0;
   $("scD").value = 0;
   $("scI").value = 0;
@@ -12365,10 +12496,183 @@ setView = function (v, push) {
 window.addEventListener("resize", function () {
   if (VIEW.v === "strat" && S7.d) s7chart();
 });
-  /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat) */
+  /* ===== layer 14 (2026-12-02): unusual options activity across the watchlist (#unusual) ===== */
+  (function () {
+    var v = document.createElement("section");
+    v.className = "view";
+    v.id = "vUnu";
+    v.innerHTML =
+      '<div class="panel"><h3>Unusual options activity <span class="note" id="u14Note"></span></h3>' +
+      '<div class="err" id="u14Err"></div>' +
+      '<form class="f4form b6form" id="u14F" autocomplete="off">' +
+      '<label>Min premium<select id="u14P"><option value="10000">$10K</option><option value="25000" selected>$25K</option><option value="50000">$50K</option><option value="100000">$100K</option><option value="250000">$250K</option><option value="500000">$500K</option><option value="1000000">$1M</option><option value="5000000">$5M</option></select></label>' +
+      '<label>Type<select id="u14C"><option value="">Calls and puts</option><option value="C">Calls</option><option value="P">Puts</option></select></label>' +
+      '<label>Side<select id="u14S"><option value="">Any</option><option value="ask">At ask</option><option value="bid">At bid</option></select></label>' +
+      '<label>Ticker<select id="u14T"><option value="">All</option></select></label>' +
+      '<label>Expires in (days), from<input id="u14D0" type="number" inputmode="numeric" min="0" step="1" value="0" /></label>' +
+      '<label>to<input id="u14D1" type="number" inputmode="numeric" min="0" step="1" placeholder="any" /></label>' +
+      '<label>Sort<select id="u14O"><option value="premium">Premium</option><option value="vol_oi">Volume / OI</option><option value="vol_x">Volume vs avg</option><option value="vol">Volume</option></select></label>' +
+      '<label class="chk"><input id="u14Fl" type="checkbox" /> Flagged only</label>' +
+      '<button type="button" id="u14R">Reload</button></form>' +
+      '<div class="f4sum" id="u14Sum"></div>' +
+      '<div class="tw"><table class="l3card f4tbl" id="u14Tb"></table></div>' +
+      '<div class="note" id="u14Foot"></div>' +
+      '<details class="how"><summary>How this works</summary><div class="note">' +
+      "<p><b>What it is.</b> Every option contract on your Watchlist tickers (the 8 nearest expirations) that traded at least 50 contracts and $5,000 today, biggest premium first. <b>Premium</b> = volume x mid price x 100. <b>Vol / OI</b> = today's volume over the open interest posted this morning: above 1 means more traded today than existed yesterday. <b>vs avg</b> = today's volume over the average end-of-day volume of that same contract in the saved daily snapshots (up to 10 days; the small number is how many days it averaged). Midday the volume is only part of a day, so it reads low until the close.</p>" +
+      "<p><b>Side</b> = a guess from the last trade against the quote: at or above the ask (buyers paid up), at or below the bid (sellers hit it), else between. Only while the market quotes bid and ask; the last trade may be old, and a trade at the ask can still close a position. <b>Flag</b> = volume above open interest, open interest zero, or 3x its average.</p>" +
+      "<p><b>Refresh.</b> One scan per 5 minutes for all tickers, 0.5 s apart when Yahoo must be asked; Reload inside 5 minutes shows the same scan. Prices are about 15 minutes delayed. Not advice: big volume is not a prediction.</p></div></details></div>";
+    document.querySelector("#vStrat").insertAdjacentElement("afterend", v);
+    var nb = document.createElement("button");
+    nb.type = "button";
+    nb.dataset.v = "unusual";
+    nb.textContent = "Unusual";
+    $("views").appendChild(nb);
+  })();
+  var U14 = { d: null, seq: 0, busy: false, at: 0 };
+  function u14m(x) {
+    if (x == null || isNaN(x)) return "n/a";
+    return x >= 1e6 ? "$" + n(x / 1e6, 2) + "M" : x >= 1e3 ? "$" + n(x / 1e3, x >= 1e5 ? 0 : 1) + "K" : "$" + n(x, 0);
+  }
+  function u14load() {
+    var my = ++U14.seq;
+    U14.busy = true;
+    if (!U14.d) setHTML($("u14Note"), "Scanning the watchlist...");
+    api("/api/unusual").then(function (d) {
+      if (my !== U14.seq) return;
+      U14.busy = false;
+      if (d.error) {
+        $("u14Err").textContent = d.error;
+        if (!U14.d) setHTML($("u14Note"), "");
+        return;
+      }
+      $("u14Err").textContent = "";
+      U14.d = d;
+      U14.at = Date.now() - d.age * 1000;
+      var sel = $("u14T"),
+        cur = sel.value;
+      setHTML(
+        sel,
+        '<option value="">All</option>' +
+          d.tickers
+            .map(function (y) {
+              return '<option value="' + esc(y) + '">' + esc(y) + "</option>";
+            })
+            .join(""),
+      );
+      sel.value = d.tickers.indexOf(cur) >= 0 ? cur : "";
+      u14draw();
+    });
+  }
+  function u14draw() {
+    var d = U14.d;
+    if (!d) return;
+    var p = +$("u14P").value,
+      cp = $("u14C").value,
+      sd = $("u14S").value,
+      sy = $("u14T").value,
+      d0 = +$("u14D0").value || 0,
+      d1 = $("u14D1").value === "" ? Infinity : +$("u14D1").value,
+      fl = $("u14Fl").checked,
+      key = $("u14O").value,
+      val = function (r) {
+        var x = r[key];
+        return x == null ? -1 : x;
+      },
+      rows = d.rows
+        .filter(function (r) {
+          return r.premium >= p && (!cp || r.cp === cp) && (!sd || r.side === sd) && (!sy || r.sym === sy) && r.dte >= d0 && r.dte <= d1 && (!fl || r.flag);
+        })
+        .sort(function (a, b) {
+          return val(b) - val(a);
+        }),
+      shown = rows.slice(0, 150),
+      calls = rows.filter(function (r) {
+        return r.cp === "C";
+      }),
+      sum = function (a) {
+        return a.reduce(function (t, r) {
+          return t + r.premium;
+        }, 0);
+      },
+      cc = function (l, v, sub) {
+        return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+      };
+    setHTML(
+      $("u14Note"),
+      esc(
+        "scanned " + d.asof + " (" + Math.floor((Date.now() - U14.at) / 60000) + " min ago) \u00b7 " + d.tickers.length + " ticker" + (d.tickers.length === 1 ? "" : "s") + (d.live ? "" : " \u00b7 market closed: last session's volume"),
+      ),
+    );
+    setHTML(
+      $("u14Sum"),
+      cc("Contracts shown", n(rows.length, 0), "of " + n(d.total, 0) + " scanned" + (d.total > d.rows.length ? " (top " + d.rows.length + " kept)" : "")) +
+        cc("Call premium", u14m(sum(calls)), n(calls.length, 0) + " contracts") +
+        cc("Put premium", u14m(sum(rows) - sum(calls)), n(rows.length - calls.length, 0) + " contracts"),
+    );
+    var side = { ask: "at ask", bid: "at bid", mid: "between" };
+    setHTML(
+      $("u14Tb"),
+      rows.length
+        ? '<tr class="hd"><th>Contract</th><th>Premium</th><th>Volume</th><th>Open int.</th><th>Vol / OI</th><th>vs avg</th><th>Price</th><th>Side</th><th>IV</th></tr>' +
+            shown
+              .map(function (r) {
+                return (
+                  '<tr class="' + (r.flag ? "u14fl" : "") + '"><td class="ek"><a class="sym" href="#" data-sym="' + esc(r.sym) + '">' + esc(r.sym) + "</a> $" + esc(String(r.strike)) + (r.cp === "C" ? " call" : " put") +
+                  ' <span class="mut">' + esc(b6day(r.exp)) + " " + r.dte + "d</span></td>" +
+                  '<td data-l="Premium" title="$' + n(r.premium, 0) + '"><b>' + u14m(r.premium) + "</b></td>" +
+                  '<td data-l="Volume">' + n(r.vol, 0) + "</td>" +
+                  '<td data-l="Open int.">' + n(r.oi, 0) + "</td>" +
+                  '<td data-l="Vol / OI">' + (r.vol_oi == null ? '<span class="mut">OI 0</span>' : n(r.vol_oi, 1) + "x") + "</td>" +
+                  '<td data-l="vs avg">' + (r.vol_x == null ? '<span class="mut">no history</span>' : n(r.vol_x, 1) + 'x <span class="mut">' + r.avg_days + "d</span>") + "</td>" +
+                  '<td data-l="Price">$' + n(r.mid) + (r.bid && r.ask ? ' <span class="mut">' + n(r.bid) + "/" + n(r.ask) + "</span>" : ' <span class="mut">last</span>') + "</td>" +
+                  '<td data-l="Side">' + (r.side ? '<span class="u14s-' + r.side + '">' + side[r.side] + "</span>" : '<span class="mut">n/a</span>') + "</td>" +
+                  '<td data-l="IV">' + (r.iv > 0.03 ? n(r.iv * 100, 0) + "%" : '<span class="mut">n/a</span>') + "</td></tr>"
+                );
+              })
+              .join("")
+        : '<tr><td class="mut">Nothing matches these filters.</td></tr>',
+    );
+    setHTML(
+      $("u14Foot"),
+      esc(
+        (rows.length > shown.length ? "Showing the first " + shown.length + " of " + rows.length + ". " : "") +
+          (d.errors.length ? "No data: " + d.errors.map(function (e) { return e.sym + " (" + e.error + ")"; }).join("; ") + ". " : "") +
+          "Yellow bar = flagged. Fixed screen, not advice.",
+      ),
+    );
+  }
+  ["u14P", "u14C", "u14S", "u14T", "u14O", "u14Fl", "u14D0", "u14D1"].forEach(function (id) {
+    $(id).addEventListener("input", u14draw);
+    $(id).addEventListener("change", u14draw);
+  });
+  $("u14F").addEventListener("submit", function (e) {
+    e.preventDefault();
+  });
+  $("u14R").addEventListener("click", u14load);
+  setInterval(function () {
+    if (!document.hidden && VIEW.v === "unusual" && !U14.busy) u14load();   /* the server scans at most every 5 min; this only picks it up */
+  }, 60000);
+  var _setView14 = setView;
+  setView = function (v, push) {
+    if (v === "unusual") {
+      VIEW.v = v;
+      document.body.dataset.view = v;
+      Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
+        b.classList.toggle("on", b.dataset.v === v);
+      });
+      if (push) msNav("#unusual");
+      window.scrollTo(0, 0);
+      if (!U14.busy) u14load();
+      hdrSync();
+      return;
+    }
+    _setView14(v, push);
+  };
+
+  /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
   function hashView() {
     var v = location.hash.slice(1);
-    return /^(markets|watch|grid|finder|gamma|positions|strat)$/.test(v) ? v : "ticker";
+    return /^(markets|watch|grid|finder|gamma|positions|strat|unusual)$/.test(v) ? v : "ticker";
   }
   setView(hashView(), false);
   window.addEventListener("hashchange", function () {
