@@ -2135,6 +2135,7 @@ body[data-view="unusual"] #vUnu {
             <button type="button" id="kcone" title="Expected-move cone: 1 and 2 standard deviation bands for the next 60 days, from at-the-money implied vol (switches to 1 Day bars)">Cone</button>
           </div>
           <div class="err" id="kErr"></div>
+          <div class="note" id="kConeX"></div>
           <div class="kwrap"><div id="kTip" class="ktip"></div><div id="kchart"></div></div>
           <div id="kLeg"></div>
           <details class="how" id="kPick">
@@ -8415,6 +8416,19 @@ function drawAccum() {
   }
   function cnPaint() {
     cnClear();
+    var cx = $("kConeX");
+    if (cx)
+      cx.innerHTML =
+        K.cone && CN.d && CN.d.sym === S.sym && !kIntra() && (CN.d.exps || []).length
+          ? "<b>Expected move at the next expirations</b> (ATM IV, 1 SD = 68%, 2 SD = 95%): " +
+            CN.d.exps
+              .map(function (p) {
+                return (
+                  esc(p.d.slice(5)) + " (" + p.dte + "d, IV " + n(p.iv, 1) + "%): 1 SD $" + n(p.lo1) + " to $" + n(p.hi1) + ", 2 SD $" + n(p.lo2) + " to $" + n(p.hi2)
+                );
+              })
+              .join(" &middot; ")
+          : "";
     if (!K.cone || !CN.d || !KD || !KD.bars.length || kIntra() || CN.d.sym !== S.sym || KD.sym !== S.sym) return;
     var lb = KD.bars[KD.bars.length - 1],
       pts = CN.d.pts.filter(function (p) {
@@ -8440,13 +8454,40 @@ function drawAccum() {
         },
         1,
       );
+      var ex = (CN.d.exps || []).filter(function (p) {
+          return p.t > lb.t;
+        }),
+        all = pts.slice();
+      ex.forEach(function (p) {
+        if (!all.some(function (q) {
+          return q.t === p.t;
+        })) all.push(p);
+      });
+      all.sort(function (x, y) {
+        return x.t - y.t;
+      });
       s.setData(
         [{ time: lb.t, value: CN.d.spot }].concat(
-          pts.map(function (p) {
+          all.map(function (p) {
             return { time: p.t, value: p[df[0]] };
           }),
         ),
       );
+      /* layer 27: price label at each of the next 3 expirations (hi bands label above, lo bands below; 2 SD also names the date) */
+      if (L.createSeriesMarkers && ex.length && df[0].slice(2) === "2")
+        L.createSeriesMarkers(
+          s,
+          ex.map(function (p) {
+            return {
+              time: p.t,
+              position: df[0].slice(0, 2) === "hi" ? "aboveBar" : "belowBar",
+              shape: "circle",
+              size: 0.5,
+              color: df[1],
+              text: "$" + n(p[df[0]]),
+            };
+          }),
+        );
       CN.ser.push(s);
     });
   }
@@ -10810,7 +10851,8 @@ function hdrSync() {
     '<div class="f4sum" id="p6Sum"></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6Tbl"></table></div>' +
     '<div id="p6Rules"></div><div id="p6Roll"></div>' +
-    '<h4 id="p6BEH" class="hide">Greeks by expiration</h4><div class="tw"><table class="f4tbl" id="p6BE"></table></div><div class="f4exp" id="p6All"></div>' +
+    '<h4 id="p6BEH" class="hide">Greeks by expiration</h4><div class="tw"><table class="f4tbl" id="p6BE"></table></div>' +
+    '<h4 id="p6BKH" class="hide">Greeks by period</h4><div class="tw"><table class="f4tbl" id="p6BK"></table></div><div class="f4exp" id="p6All"></div>' +
     '<h4 id="p6WhH"></h4><div class="note" id="p6WhN"></div>' +
     '<div class="tw"><table class="f4tbl b6grid" id="p6Wh"></table></div>' +
     '<div id="p6ScW" class="hide"><h4>Scenario: stock move, time and IV on the whole book <span class="note" id="p6ScN"></span></h4>' +
@@ -11256,6 +11298,52 @@ function b6draw() {
           '</b></td><td data-l="Vega $"><b>' +
           b6d(t.vega_usd) +
           "</b></td></tr>",
+  );
+  /* layer 27: the by-expiration rows grouped into this week / next week / this month / later (sums come from the same rows, so they match the book total) */
+  var bkN = function (iso) {
+      return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+    },
+    nowD = new Date(),
+    td = bkN(nowD.getFullYear() + "-" + ("0" + (nowD.getMonth() + 1)).slice(-2) + "-" + ("0" + nowD.getDate()).slice(-2)),
+    wkEnd = td + ((7 - new Date(td * 864e5).getUTCDay()) % 7),
+    moEnd = 0,
+    bk = [
+      { k: "This week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+      { k: "Next week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+      { k: "Later this month", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+      { k: "Later", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+      { k: "Stock shares", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+    ];
+  moEnd = bkN(nowD.getFullYear() + "-" + ("0" + (nowD.getMonth() + 1)).slice(-2) + "-" + ("0" + new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate()).slice(-2));
+  be.forEach(function (b) {
+    var o = b.exp ? bkN(b.exp) : 0,
+      g = !b.exp ? bk[4] : o <= wkEnd ? bk[0] : o <= wkEnd + 7 ? bk[1] : o <= moEnd ? bk[2] : bk[3];
+    g.legs += b.legs;
+    ["delta_usd", "gamma_usd", "theta_usd", "vega_usd"].forEach(function (f) {
+      g[f] += b[f] || 0;
+    });
+  });
+  $("p6BKH").classList.toggle("hide", !ok.length);
+  setHTML(
+    $("p6BK"),
+    !ok.length
+      ? ""
+      : '<tr class="hd"><th>Period</th><th>Legs</th><th>Delta $</th><th>Gamma $</th><th>Theta $/day</th><th>Vega $</th></tr>' +
+          bk
+            .filter(function (g) {
+              return g.legs;
+            })
+            .map(function (g) {
+              return (
+                '<tr><td class="ek">' + g.k + '</td><td data-l="Legs">' + g.legs + '</td><td data-l="Delta $">' + b6d(g.delta_usd) +
+                '</td><td data-l="Gamma $">' + b6d(g.gamma_usd) + '</td><td data-l="Theta $/day" class="' + b6c(g.theta_usd) + '">' + b6d(g.theta_usd) +
+                '</td><td data-l="Vega $">' + b6d(g.vega_usd) + "</td></tr>"
+              );
+            })
+            .join("") +
+          '<tr class="b6tot"><td class="ek"><b>Book total</b></td><td data-l="Legs"><b>' + ok.length + '</b></td><td data-l="Delta $"><b>' + b6d(t.delta_usd) +
+          '</b></td><td data-l="Gamma $"><b>' + b6d(t.gamma_usd) + '</b></td><td data-l="Theta $/day" class="' + b6c(t.theta_usd) + '"><b>' + b6d(t.theta_usd) +
+          '</b></td><td data-l="Vega $"><b>' + b6d(t.vega_usd) + "</b></td></tr>",
   );
   var bySym = {};
   ok.forEach(function (i) {
