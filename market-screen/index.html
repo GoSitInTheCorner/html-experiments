@@ -1478,13 +1478,16 @@ table.oih {
 @media (max-width: 600px) {
   #chain [data-ph],
   #p6BK tr > :nth-child(2),
+  #p6BE tr > :nth-child(2),
   .l3ph {
     display: none;
   }
   #chain td,
   #chain th,
   #p6BK td,
-  #p6BK th {
+  #p6BK th,
+  #p6BE td,
+  #p6BE th {
     padding-left: 4px;
     padding-right: 4px;
   }
@@ -5244,10 +5247,12 @@ function drawAccum() {
         });
       }
       /* ---------------- peak-and-dip planner ---------------- */
+      /* NYSE holidays and half days, from /api/state (server rules); filled at load */
+      var MKT = { hol: {}, half: {} };
       function isoPlus(days) {
         var p = etToday().split("-"),
           d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days));
-        while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+        while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || MKT.hol[d.toISOString().slice(0, 10)]) d.setUTCDate(d.getUTCDate() + 1);
         return d.toISOString().slice(0, 10);
       }
       function fillPlanner() {
@@ -13268,7 +13273,7 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
   p.innerHTML =
     '<h3>Expected move and forward volatility <span class="note" id="l24Note"></span></h3><div class="err" id="l24Err"></div>' +
     '<h4>Expected move by expiration: straddle vs implied volatility</h4><div class="tw"><table class="f4tbl" id="l24Em"></table></div>' +
-    '<div class="note">1 SD (IV) = spot x ATM IV x sqrt(time left), time to 4 PM ET on the expiration day. Straddle = call + put mid price at spot (linear between the two strikes around spot; last trade when there is no live bid/ask, marked LAST). A straddle is worth about 0.80 of a 1 SD move when priced from the same IV, so Straddle / IV = straddle divided by 0.80 x 1 SD. RICH = 10% or more above that, CHEAP = 10% or more below: the market pays more (or less) than the ATM IV says, often from skew, a report or a wide spread. Early-close days are treated as 4 PM.</div>' +
+    '<div class="note">1 SD (IV) = spot x ATM IV x sqrt(time left), time to the close on the expiration day (4 PM ET, 1 PM ET on half days). Straddle = call + put mid price at spot (linear between the two strikes around spot; last trade when there is no live bid/ask, marked LAST). A straddle is worth about 0.80 of a 1 SD move when priced from the same IV, so Straddle / IV = straddle divided by 0.80 x 1 SD. RICH = 10% or more above that, CHEAP = 10% or more below: the market pays more (or less) than the ATM IV says, often from skew, a report or a wide spread.</div>' +
     '<h4>Forward volatility: IV priced between two expirations</h4><div class="tw"><table class="f4tbl" id="l24Fw"></table></div>' +
     '<div class="note">Forward IV = sqrt((IV2<sup>2</sup> x T2 - IV1<sup>2</sup> x T1) / (T2 - T1)): the volatility the curve implies for just the days between two expirations (the first row is from now). HIGH = 25% or more above the average of the other periods: an event is priced there. REPORT = the next earnings date falls in the period. n/a = a later expiration with less total variance than an earlier one (stale or crossed quotes).</div>';
   $("pVol").insertAdjacentElement("afterend", p);
@@ -13276,7 +13281,7 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
   function close(e) {
     var y = +e.slice(0, 4), m = +e.slice(5, 7) - 1, d = +e.slice(8, 10);
     var h = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(Date.UTC(y, m, d, 12)));
-    return Date.UTC(y, m, d, 16 - (h - 12));
+    return Date.UTC(y, m, d, (MKT.half[e] ? 13 : 16) - (h - 12));
   }
   function mid(q) {
     if (!q) return null;
@@ -14057,6 +14062,10 @@ setView = function (v, push) {
   apiFetch("/api/state")
     .then(function (r) { return r.json(); })
     .then(function (d) {
+      if (d && d.holidays) {
+        d.holidays.forEach(function (x) { MKT.hol[x] = 1; });
+        (d.half_days || []).forEach(function (x) { MKT.half[x] = 1; });
+      }
       if (d && d.backup) {
         $("bkBanner").textContent = "Running from backup copy, data read-only. Mount Z: and restart the server.";
         $("bkBanner").classList.remove("hide");
