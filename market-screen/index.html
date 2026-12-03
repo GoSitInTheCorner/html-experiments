@@ -12845,6 +12845,188 @@ window.addEventListener("resize", function () {
     }
     _setView14(v, push);
   };
+/* ===== layer 19 (2026-12-02): scanner alert rules (Watchlist view) - Matt's own rules, checked by the server on refresh; page list only ===== */
+var S19 = { d: null, busy: false };
+(function () {
+  var p = document.createElement("div");
+  p.className = "panel";
+  p.id = "pRules";
+  p.innerHTML =
+    '<h3>Scanner alerts <span class="note" id="s19Note"></span></h3>' +
+    '<form class="f4form" id="s19F">' +
+    '<label>Rule<select id="s19T" aria-label="Rule type"><option value="ivrank">IV rank</option><option value="unusual">Unusual premium $</option><option value="price">Price</option><option value="earnings">Earnings within days</option></select></label>' +
+    '<label>Ticker<input id="s19S" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Ticker" /></label>' +
+    '<label>Is<select id="s19O" aria-label="Direction"><option value="&gt;">above</option><option value="&lt;">below</option></select></label>' +
+    '<label>Value<input id="s19V" type="number" inputmode="decimal" step="any" aria-label="Value" /></label>' +
+    '<button class="on">Add rule</button></form>' +
+    '<div class="err" id="s19Err"></div>' +
+    '<div class="tw"><table class="l3al l3card" id="s19Rules"><tr><td class="note">Loading...</td></tr></table></div>' +
+    '<h3 style="margin-top:10px">Alerts <span class="note" id="s19HN"></span> <button class="wx" id="s19Clr" type="button">clear</button></h3>' +
+    '<div class="tw"><table class="l3al l3card" id="s19Hits"><tr><td class="note">Loading...</td></tr></table></div>' +
+    '<div class="note">The server checks these rules every time this page refreshes (about once a minute while it is open) and after the 5:30 PM snapshot. A rule fires once when it turns true, and again after it turns false and true again. Page list only: no phone messages. Unusual premium counts flagged contracts (volume above open interest, or 3x the recent average) on the Watchlist. Earnings: a ticker, or HELD for the tickers in Positions. IV rank needs 20 saved snapshot days.</div>';
+  var h = $("pAlerts");
+  h.insertAdjacentElement("afterend", p);
+})();
+function s19val(r) {
+  if (r.val == null) return "n/a";
+  return r.type === "unusual"
+    ? "$" + big(r.val)
+    : r.type === "price"
+      ? px(r.val)
+      : r.type === "earnings"
+        ? n(r.val, 0) + " d"
+        : n(r.val, 0);
+}
+function s19draw() {
+  var d = S19.d;
+  if (!d) return;
+  $("s19Note").textContent =
+    d.rules.length + " of " + d.max + " rules, as of " + d.asof;
+  setHTML(
+    $("s19Rules"),
+    d.rules.length
+      ? '<tr class="hd"><th>Rule</th><th>Now</th><th>Status</th><th></th></tr>' +
+          d.rules
+            .map(function (r) {
+              var st =
+                r.hit == null
+                  ? '<span class="note">' +
+                    esc(r.detail || "no data") +
+                    "</span>"
+                  : r.hit
+                    ? '<span class="chip l3hit">HIT</span> <span class="note">' +
+                      esc(r.detail || "") +
+                      "</span>"
+                    : '<span class="note">ok ' +
+                      esc(r.detail || "") +
+                      "</span>";
+              return (
+                "<tr><td>" +
+                esc(r.text) +
+                "</td><td>" +
+                esc(s19val(r)) +
+                "</td><td>" +
+                st +
+                '</td><td><button class="wx" data-s19rm="' +
+                esc(r.id) +
+                '" aria-label="Remove rule">x</button></td></tr>'
+              );
+            })
+            .join("")
+      : '<tr><td class="note" style="text-align:left;padding:10px">No rules yet. Example: GME IV rank above 80.</td></tr>',
+  );
+  $("s19HN").textContent = d.hits.length ? d.hits.length + " saved" : "";
+  setHTML(
+    $("s19Hits"),
+    d.hits.length
+      ? '<tr class="hd"><th>Time</th><th>Rule</th><th>Value</th><th>Detail</th></tr>' +
+          d.hits
+            .map(function (h) {
+              return (
+                "<tr><td>" +
+                esc(h.t) +
+                "</td><td>" +
+                esc(h.text) +
+                "</td><td>" +
+                esc(s19val({ type: h.type, val: h.value })) +
+                '</td><td class="note">' +
+                esc(h.detail || "") +
+                "</td></tr>"
+              );
+            })
+            .join("")
+      : '<tr><td class="note" style="text-align:left;padding:10px">No alerts yet.</td></tr>',
+  );
+}
+function s19take(d) {
+  if (d.error) {
+    $("s19Err").textContent = d.error;
+    return;
+  }
+  $("s19Err").textContent = "";
+  S19.d = d;
+  s19draw();
+}
+function s19load() {
+  if (S19.busy) return Promise.resolve();
+  S19.busy = true;
+  return api("/api/rules")
+    .then(s19take)
+    .then(
+      function () {
+        S19.busy = false;
+      },
+      function () {
+        S19.busy = false;
+      },
+    );
+}
+function s19send(method, path, body) {
+  var o = { method: method, headers: { "Content-Type": "application/json" } };
+  if (body) o.body = JSON.stringify(body);
+  return apiFetch(path, o)
+    .then(function (r) {
+      return r.json();
+    })
+    .catch(function () {
+      return { error: API ? API_DOWN : "Server not reachable." };
+    })
+    .then(s19take);
+}
+function s19form() {
+  var t = $("s19T").value;
+  $("s19S").placeholder =
+    t === "unusual"
+      ? "WATCH or ticker"
+      : t === "earnings"
+        ? "HELD or ticker"
+        : "GME";
+  $("s19O").style.display = t === "unusual" || t === "earnings" ? "none" : "";
+  $("s19O").parentNode.style.display =
+    t === "unusual" || t === "earnings" ? "none" : "";
+  $("s19V").placeholder =
+    t === "ivrank"
+      ? "0-100"
+      : t === "unusual"
+        ? "1000000"
+        : t === "earnings"
+          ? "3"
+          : "25";
+}
+$("s19T").addEventListener("change", function () {
+  $("s19S").value =
+    $("s19T").value === "unusual"
+      ? "WATCH"
+      : $("s19T").value === "earnings"
+        ? "HELD"
+        : "";
+  s19form();
+});
+$("s19F").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var t = $("s19T").value;
+  s19send("POST", "/api/rules", {
+    type: t,
+    sym: $("s19S").value,
+    op: $("s19O").value,
+    value: $("s19V").value,
+  }).then(function () {
+    if (!$("s19Err").textContent) $("s19V").value = "";
+  });
+});
+$("pRules").addEventListener("click", function (e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.s19rm)
+    s19send("DELETE", "/api/rules?id=" + encodeURIComponent(b.dataset.s19rm));
+  else if (b.id === "s19Clr") s19send("DELETE", "/api/rules?hits=1");
+});
+s19form();
+s19load();
+setInterval(function () {
+  if (!document.hidden)
+    s19load(); /* the server checks the rules on this call (cached 30 s) */
+}, 60000);
 
   /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
   function hashView() {
