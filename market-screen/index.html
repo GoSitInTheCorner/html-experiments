@@ -7661,7 +7661,7 @@ function drawAccum() {
     (o.hl || []).forEach(function (l) {
       var y = Y(l.y).toFixed(1);
       s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y + '" y2="' + y + '" stroke="' + l.c + '" stroke-dasharray="3 3"/>';
-      if (l.t) s += '<text x="' + (W - mr - 2) + '" y="' + (+y - 3) + '" text-anchor="end" fill="' + l.c + '">' + l.t + "</text>";
+      if (l.t) s += '<text x="' + (W - mr - 2) + '" y="' + (+y - 3) + '" text-anchor="end" fill="' + l.c + '">' + esc(l.t) + "</text>";
     });
     var bw = o.bw || 4;
     (o.bars || []).forEach(function (b) {
@@ -7689,7 +7689,7 @@ function drawAccum() {
         return a < q[1] + 4 && a + tw > q[0] - 4;
       })) r++;
       (vrows[r] = vrows[r] || []).push([a, a + tw]);
-      s += '<text x="' + (end ? x - 3 : x + 3).toFixed(1) + '" y="' + ((o.mt ? 8 : mt) + 9 + r * (o.mt ? 13 : 11)) + '"' + (end ? ' text-anchor="end"' : "") + ' fill="' + l.c + '">' + l.t + "</text>";
+      s += '<text x="' + (end ? x - 3 : x + 3).toFixed(1) + '" y="' + ((o.mt ? 8 : mt) + 9 + r * (o.mt ? 13 : 11)) + '"' + (end ? ' text-anchor="end"' : "") + ' fill="' + l.c + '">' + esc(l.t) + "</text>";
     });
     (o.series || []).forEach(function (se) {
       var p = se.pts.filter(function (q) {
