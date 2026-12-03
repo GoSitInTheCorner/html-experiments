@@ -2492,6 +2492,27 @@ body[data-view="unusual"] #vUnu {
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
       }
+      /* L23: one debounce for window resize handlers */
+      function rzDeb(fn) {
+        var t = null;
+        return function () {
+          clearTimeout(t);
+          t = setTimeout(fn, 150);
+        };
+      }
+      /* L23: call fn (debounced) when el's width changes to a real value; a hidden view has width 0 and is skipped */
+      function rzWatch(el, fn) {
+        if (!el || !window.ResizeObserver) return;
+        var last = 0,
+          go = rzDeb(fn);
+        new ResizeObserver(function () {
+          var w = el.clientWidth;
+          if (w > 0 && Math.abs(w - last) > 4) {
+            last = w;
+            go();
+          }
+        }).observe(el);
+      }
       function n(x, d) {
         return x == null || isNaN(x)
           ? "n/a"
@@ -5045,7 +5066,7 @@ function drawAccum() {
         sv += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#3a414c"/>';
         sv += '<text x="' + (pl - 4) + '" y="' + (Y(hi) + 4) + '" fill="#8a93a0" font-size="10" text-anchor="end">' + usd(hi) + '</text><text x="' + (pl - 4) + '" y="' + (Y(lo) + 4) + '" fill="#8a93a0" font-size="10" text-anchor="end">' + usd(lo) + "</text>";
         [[0, "#f0b429", "today"], [nd - 1, "#8a93a0", "expiry " + d.dates[nd - 1]]].concat(d.by_index != null ? [[d.by_index, "#ff8a65", "by " + d.dates[d.by_index]]] : []).forEach(function (v, k) {
-          sv += '<line x1="' + X(v[0]) + '" x2="' + X(v[0]) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="' + v[1] + '" stroke-dasharray="3 3"/><text x="' + (X(v[0]) + (v[0] === nd - 1 ? -3 : 3)) + '" y="' + (pt + 8 + k * 10) + '" fill="' + v[1] + '" font-size="9" text-anchor="' + (v[0] === nd - 1 ? "end" : "start") + '">' + v[2] + "</text>";
+          sv += '<line x1="' + X(v[0]) + '" x2="' + X(v[0]) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="' + v[1] + '" stroke-dasharray="3 3"/><text x="' + (X(v[0]) + (v[0] === nd - 1 ? -3 : 3)) + '" y="' + (pt + 8 + k * 10) + '" fill="' + v[1] + '" font-size="9" text-anchor="' + (v[0] === nd - 1 ? "end" : "start") + '">' + esc(v[2]) + "</text>";
         });
         d.choices.forEach(function (c, j) {
           var col = PCOL[j % PCOL.length], pts = [];
@@ -5057,7 +5078,7 @@ function drawAccum() {
           sv += '<circle cx="' + X(bi).toFixed(1) + '" cy="' + Y(c.best_pl).toFixed(1) + '" r="4" fill="' + col + '" stroke="#0b0d10"><title>' + esc(c.label) + " best " + c.best_date + ": " + usd(c.best_pl, 1) + "</title></circle>";
         });
         [0, Math.floor((nd - 1) / 2), nd - 1].forEach(function (i, k) {
-          sv += '<text x="' + X(i) + '" y="' + (H - 16) + '" fill="#8a93a0" font-size="9" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + d.dates[i] + "</text>";
+          sv += '<text x="' + X(i) + '" y="' + (H - 16) + '" fill="#8a93a0" font-size="9" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + esc(d.dates[i]) + "</text>";
         });
         h += '<div class="lgd">' + lgd(d.choices.map(function (c, j) {
           return ["sw", PCOL[j % PCOL.length], esc(c.label)];
@@ -5987,10 +6008,10 @@ function drawAccum() {
           ].forEach(function (b) {
             var h = Math.abs(b[0]) * sc,
               y = b[0] >= 0 ? y0 - h : y0;
-            s += '<rect x="' + (x + bw * b[2]).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.36).toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) + '" fill="' + b[1] + '"><title>' + r.wd + ": " + n(b[0] * 100, 2) + "%</title></rect>";
+            s += '<rect x="' + (x + bw * b[2]).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.36).toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) + '" fill="' + b[1] + '"><title>' + esc(r.wd) + ": " + n(b[0] * 100, 2) + "%</title></rect>";
             s += '<text x="' + (x + bw * (b[2] + 0.18)).toFixed(1) + '" y="' + (b[0] >= 0 ? y - 2 : y + h + 9).toFixed(1) + '" fill="#d8dde4" font-size="8" text-anchor="middle">' + n(b[0] * 100, 2) + "</text>";
           });
-          s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" fill="#8a93a0" font-size="10" text-anchor="middle">' + r.wd + "</text>";
+          s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" fill="#8a93a0" font-size="10" text-anchor="middle">' + esc(r.wd) + "</text>";
         });
         return '<svg viewBox="0 0 ' + W + " " + H + '" class="pay" style="height:190px;max-width:560px">' + s + "</svg>";
       }
@@ -6026,13 +6047,13 @@ function drawAccum() {
           h += '<div class="' + (/^Holiday/.test(f) ? "err" : "note") + '">' + esc(f) + "</div>";
         });
         h += '<div><button type="button" class="today" data-tkrt="W1">Ticket: Friday sell leg</button><button type="button" class="today" data-tkrt="W2">Ticket: Monday buy leg</button></div>';
-        h += "<h4>Day of week, last two years (" + wd.first + " to " + wd.last + ", " + wd.days + " days)</h4>";
+        h += "<h4>Day of week, last two years (" + esc(wd.first) + " to " + esc(wd.last) + ", " + wd.days + " days)</h4>";
         h += '<div class="note"><b>Past patterns; small sample; not predictive.</b> Each weekday has about ' + Math.round(wd.days / 5) + " days.</div>";
         h += '<div class="lgd">' + lgd([["sw", "#4da3ff", "average daily return"], ["sw", "#f0b429", "average overnight gap after that weekday's close"]]) + "</div>" + wdChart(wd.rows);
         h += '<div class="tw"><table><tr><th style="text-align:left">Weekday</th><th>Days</th><th>Avg return</th><th>Median return</th><th>Up days</th><th>Avg abs move</th><th>Avg night gap after</th><th>Avg volume</th></tr>';
         wd.rows.forEach(function (r) {
           h +=
-            '<tr><td style="text-align:left">' + r.wd + "</td><td>" + r.n + '</td><td class="' + plc(r.mean_ret) + '">' + pc(r.mean_ret) + '</td><td class="' + plc(r.median_ret) + '">' + pc(r.median_ret) + "</td><td>" + n(r.up_share * 100, 0) + "%</td><td>" + pc(r.mean_abs) +
+            '<tr><td style="text-align:left">' + esc(r.wd) + "</td><td>" + r.n + '</td><td class="' + plc(r.mean_ret) + '">' + pc(r.mean_ret) + '</td><td class="' + plc(r.median_ret) + '">' + pc(r.median_ret) + "</td><td>" + n(r.up_share * 100, 0) + "%</td><td>" + pc(r.mean_abs) +
             '</td><td class="' + plc(r.mean_gap) + '">' + pc(r.mean_gap) + "</td><td>" + big(r.mean_vol) + "</td></tr>";
         });
         h += "</table></div>";
@@ -7718,7 +7739,7 @@ function drawAccum() {
   }
   function lgdS(items) {
     return items.map(function (i) {
-      return '<span><span class="ln" style="color:' + i[0] + (i[2] ? ";border-top-style:dashed" : ";border-top-style:solid") + '"></span>' + i[1] + "</span>";
+      return '<span><span class="ln" style="color:' + i[0] + (i[2] ? ";border-top-style:dashed" : ";border-top-style:solid") + '"></span>' + esc(i[1]) + "</span>";
     }).join("");
   }
   function addPanel(id, after, html) {
@@ -7779,6 +7800,14 @@ function drawAccum() {
   function loadRvHist(sym) {
     api("/api/ivrvhist?sym=" + encodeURIComponent(sym)).then(function (d) {
       if (sym !== S.sym) return;
+      RVD = d;
+      drawRvH();
+    });
+  }
+  var RVD = null;
+  function drawRvH() {
+    var d = RVD;
+    {
       var el = $("vRvH");
       if (d.error || !d.pts || d.pts.length < 3) {
         setHTML(el, '<div class="note">IV vs realized history: ' + esc(d.error || "needs 3 or more saved days") + "</div>");
@@ -7812,7 +7841,7 @@ function drawAccum() {
           { c: "#f0b429", dots: p.length <= 40, pts: p.map(function (q, i) { return [i, q.rv, tip(q, "Realized 20-day", q.rv)]; }) },
         ],
       });
-    });
+    }
   }
   function loadVol() {
     var sym = S.sym;
@@ -8159,7 +8188,7 @@ function drawAccum() {
     var nowK = near[near.length - 1];
     var h = '<tr><th class="k">Strike</th>' + d.dates.map(function (dt, j) {
       var m = d.missing[j] > 20;
-      return '<th' + (m ? ' data-tip="' + d.missing[j] + ' contracts had blank OI this day"' : "") + ">" + dt.slice(5) + (m ? ' <span style="color:var(--warn)">!</span>' : "") + "</th>";
+      return '<th' + (m ? ' data-tip="' + esc(d.missing[j]) + ' contracts had blank OI this day"' : "") + ">" + esc(dt.slice(5)) + (m ? ' <span style="color:var(--warn)">!</span>' : "") + "</th>";
     }).join("") + '<th class="nt">Net</th><th>OI now</th></tr>';
     var colsum = d.dates.map(function () {
       return 0;
@@ -8836,6 +8865,10 @@ function drawAccum() {
   };
   loadVol();
   loadOIH();
+  /* L23: redraw each chart when its own box changes width (window resize, or its view shown again after a resize) */
+  rzWatch($("vTerm"), function () { if (VD) drawVol(); });
+  rzWatch($("vRvH"), function () { if (RVD) drawRvH(); });
+  rzWatch($("bC1"), function () { if (BD) drawBreadth(); });
   var rzT = null;
   window.addEventListener("resize", function () {
     clearTimeout(rzT);
@@ -10231,9 +10264,10 @@ setView = function (v, push) {
   }
   _setView4(v, push);
 };
-window.addEventListener("resize", function () {
+rzWatch($("fCh"), function () { if (F4.d) f4chart(); });
+window.addEventListener("resize", rzDeb(function () {
   if (VIEW.v === "finder" && F4.d) f4chart();
-});
+}));
 
 /* ===== layer 5 (2026-12-02): Gamma exposure (#gamma) - dealer gamma by strike, call wall, put wall, gamma flip, by expiration ===== */
 (function () {
@@ -10670,12 +10704,13 @@ setView = function (v, push) {
   }
   _setView5(v, push);
 };
-window.addEventListener("resize", function () {
+rzWatch($("gCh"), function () { if (G5.d) { g5chart(); g5profile(); } });
+window.addEventListener("resize", rzDeb(function () {
   if (VIEW.v === "gamma" && G5.d) {
     g5chart();
     g5profile();
   }
-});
+}));
 
 
 /* ===== layer 6 (2026-12-02): header follows the active view's ticker (Ticker, Finder, Gamma) ===== */
@@ -10828,6 +10863,7 @@ function b6item(id) {
   );
 }
 /* layer 13: running total P/L of closed trades (curve from /api/closed) */
+rzWatch($("p6CC"), function () { if (B6.d) b6curve(B6.d.curve); });
 function b6curve(cv) {
   var pts = (cv && cv.pts) || [],
     el = $("p6CC");
@@ -12200,16 +12236,16 @@ function s7draw() {
   var d = S7.d;
   setHTML(
     $("s7Note"),
-    d.sym +
+    esc(d.sym) +
       " $" +
       n(d.spot) +
       " &middot; " +
       (d.mode === "live"
         ? "live quotes, ~15 min delayed"
         : "market closed: 5:30 PM prices" +
-          (d.snap_day ? " (" + d.snap_day + ")" : "")) +
+          (d.snap_day ? " (" + esc(d.snap_day) + ")" : "")) +
       " &middot; " +
-      d.asof,
+      esc(d.asof),
   );
   setHTML(
     $("s7Tpl"),
@@ -12679,9 +12715,10 @@ setView = function (v, push) {
   }
   _setView7(v, push);
 };
-window.addEventListener("resize", function () {
+rzWatch($("s7Ch"), function () { if (S7.d) s7chart(); });
+window.addEventListener("resize", rzDeb(function () {
   if (VIEW.v === "strat" && S7.d) s7chart();
-});
+}));
   /* ===== layer 14 (2026-12-02): unusual options activity across the watchlist (#unusual) ===== */
   (function () {
     var v = document.createElement("section");
@@ -12812,6 +12849,7 @@ window.addEventListener("resize", function () {
               .map(function (r) {
                 return (
                   '<tr class="' + (r.flag ? "u14fl" : "") + '"><td class="ek"><a class="sym" href="#" data-sym="' + esc(r.sym) + '">' + esc(r.sym) + "</a> $" + esc(String(r.strike)) + (r.cp === "C" ? " call" : " put") +
+                  (r.flag ? ' <span class="chip" data-tip="Flagged: volume above open interest, or 3x the recent average">FLAG</span>' : "") +
                   ' <span class="mut">' + esc(b6day(r.exp)) + " " + r.dte + "d · " + u14mny(r) + "</span></td>" +
                   '<td data-l="Premium" title="$' + n(r.premium, 0) + '"><b>' + u14m(r.premium) + "</b></td>" +
                   '<td data-l="Volume">' + n(r.vol, 0) + "</td>" +
@@ -12819,7 +12857,7 @@ window.addEventListener("resize", function () {
                   '<td data-l="Vol / OI">' + (r.vol_oi == null ? '<span class="mut">OI 0</span>' : n(r.vol_oi, 1) + "x") + "</td>" +
                   '<td data-l="vs avg">' + (r.vol_x == null ? '<span class="mut">no history</span>' : n(r.vol_x, 1) + 'x <span class="mut">' + r.avg_days + "d</span>") + "</td>" +
                   '<td data-l="Price">$' + n(r.mid) + (r.bid && r.ask ? ' <span class="mut">' + n(r.bid) + "/" + n(r.ask) + "</span>" : ' <span class="mut">last</span>') + "</td>" +
-                  '<td data-l="Side">' + (r.side ? '<span class="u14s-' + r.side + '">' + side[r.side] + "</span>" : '<span class="mut">n/a</span>') + "</td>" +
+                  '<td data-l="Side">' + (r.side ? '<span class="u14s-' + esc(r.side) + '">' + esc(side[r.side]) + "</span>" : '<span class="mut">n/a</span>') + "</td>" +
                   '<td data-l="IV">' + (r.iv > 0.03 ? n(r.iv * 100, 0) + "%" : '<span class="mut">n/a</span>') + "</td></tr>"
                 );
               })
@@ -12832,7 +12870,7 @@ window.addEventListener("resize", function () {
         (rows.length > shown.length ? "Showing the first " + shown.length + " of " + rows.length + ". " : "") +
           (d.no_quote ? d.no_quote + " contract" + (d.no_quote === 1 ? "" : "s") + " with no bid/ask hidden (price is a stale last trade). " : "") +
           (d.errors.length ? "No data: " + d.errors.map(function (e) { return e.sym + " (" + e.error + ")"; }).join("; ") + ". " : "") +
-          "Yellow bar = flagged. Fixed screen, not advice.",
+          "Flagged rows carry a FLAG tag and a yellow bar. Fixed screen, not advice.",
       ),
     );
   }
@@ -13082,6 +13120,13 @@ var s19tick = 0;
   var t = null;
   function mark() {
     t = null;
+    /* L23: error text is announced at once (role=alert); notes and status lines are announced politely (role=status) */
+    var L = document.querySelectorAll('.err[id]:not([role]), [id$="Err"]:not([role]), [id$="Msg"]:not([role]), [id$="Note"]:not([role]), [id$="note"]:not([role]), #paperOut:not([role])');
+    for (var j = 0; j < L.length; j++) {
+      var le = L[j], er = le.classList.contains("err") || /err$/i.test(le.id);
+      le.setAttribute("role", er ? "alert" : "status");
+      le.setAttribute("aria-live", er ? "assertive" : "polite");
+    }
     var a = document.querySelectorAll(SEL);
     for (var i = 0; i < a.length; i++) {
       var e = a[i];
