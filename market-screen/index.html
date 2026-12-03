@@ -1969,15 +1969,21 @@ body[data-view="positions"] #vBook {
   #advisor .tw {
     overflow-x: auto;
   }
-  /* view buttons: 4 per row (two rows) so every full label fits a phone, any font */
+  /* view buttons: one row that scrolls sideways inside its own box (layer 15; was two rows, three after Unusual) */
   #views {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
     gap: 3px;
+    scrollbar-width: none;
+  }
+  #views::-webkit-scrollbar {
+    display: none;
   }
   #views button {
+    flex: 0 0 auto;
     min-width: 0;
-    padding: 5px 2px;
+    padding: 5px 10px;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -12509,16 +12515,17 @@ window.addEventListener("resize", function () {
       '<label>Type<select id="u14C"><option value="">Calls and puts</option><option value="C">Calls</option><option value="P">Puts</option></select></label>' +
       '<label>Side<select id="u14S"><option value="">Any</option><option value="ask">At ask</option><option value="bid">At bid</option></select></label>' +
       '<label>Ticker<select id="u14T"><option value="">All</option></select></label>' +
-      '<label>Expires in (days), from<input id="u14D0" type="number" inputmode="numeric" min="0" step="1" value="0" /></label>' +
+      '<label>Expires in (days), from<input id="u14D0" type="number" inputmode="numeric" min="0" step="1" value="1" /></label>' +
       '<label>to<input id="u14D1" type="number" inputmode="numeric" min="0" step="1" placeholder="any" /></label>' +
       '<label>Sort<select id="u14O"><option value="premium">Premium</option><option value="vol_oi">Volume / OI</option><option value="vol_x">Volume vs avg</option><option value="vol">Volume</option></select></label>' +
       '<label class="chk"><input id="u14Fl" type="checkbox" /> Flagged only</label>' +
+      '<label class="chk"><input id="u14Ot" type="checkbox" /> OTM only</label>' +
       '<button type="button" id="u14R">Reload</button></form>' +
       '<div class="f4sum" id="u14Sum"></div>' +
       '<div class="tw"><table class="l3card f4tbl" id="u14Tb"></table></div>' +
       '<div class="note" id="u14Foot"></div>' +
       '<details class="how"><summary>How this works</summary><div class="note">' +
-      "<p><b>What it is.</b> Every option contract on your Watchlist tickers (the 8 nearest expirations) that traded at least 50 contracts and $5,000 today, biggest premium first. <b>Premium</b> = volume x mid price x 100. <b>Vol / OI</b> = today's volume over the open interest posted this morning: above 1 means more traded today than existed yesterday. <b>vs avg</b> = today's volume over the average end-of-day volume of that same contract in the saved daily snapshots (up to 10 days; the small number is how many days it averaged). Midday the volume is only part of a day, so it reads low until the close.</p>" +
+      "<p><b>What it is.</b> Every option contract on your Watchlist tickers (the 8 nearest expirations) that traded at least 50 contracts and $5,000 today, biggest premium first. <b>Premium</b> = volume x mid price x 100. <b>Vol / OI</b> = today's volume over the open interest posted this morning: above 1 means more traded today than existed yesterday. <b>vs avg</b> = today's volume over the average end-of-day volume of that same contract in the saved daily snapshots (up to 10 days; the small number is how many days it averaged). Midday the volume is only part of a day, so it reads low until the close. <b>Expires in, from 1</b> hides contracts that expire today (0DTE), which would otherwise fill the top; set it to 0 to see them. Contracts with no bid and ask while the market is open are hidden: their price is an old last trade. <b>x% OTM/ITM</b> = how far the strike is from the stock price.</p>" +
       "<p><b>Side</b> = a guess from the last trade against the quote: at or above the ask (buyers paid up), at or below the bid (sellers hit it), else between. Only while the market quotes bid and ask; the last trade may be old, and a trade at the ask can still close a position. <b>Flag</b> = volume above open interest, open interest zero, or 3x its average.</p>" +
       "<p><b>Refresh.</b> One scan per 5 minutes for all tickers, 0.5 s apart when Yahoo must be asked; Reload inside 5 minutes shows the same scan. Prices are about 15 minutes delayed. Not advice: big volume is not a prediction.</p></div></details></div>";
     document.querySelector("#vStrat").insertAdjacentElement("afterend", v);
@@ -12532,6 +12539,10 @@ window.addEventListener("resize", function () {
   function u14m(x) {
     if (x == null || isNaN(x)) return "n/a";
     return x >= 1e6 ? "$" + n(x / 1e6, 2) + "M" : x >= 1e3 ? "$" + n(x / 1e3, x >= 1e5 ? 0 : 1) + "K" : "$" + n(x, 0);
+  }
+  function u14mny(r) {
+    var x = ((r.cp === "C" ? r.strike - r.spot : r.spot - r.strike) / r.spot) * 100;
+    return n(Math.abs(x), 1) + "% " + (x > 0.05 ? "OTM" : x < -0.05 ? "ITM" : "ATM");
   }
   function u14load() {
     var my = ++U14.seq;
@@ -12573,6 +12584,7 @@ window.addEventListener("resize", function () {
       d0 = +$("u14D0").value || 0,
       d1 = $("u14D1").value === "" ? Infinity : +$("u14D1").value,
       fl = $("u14Fl").checked,
+      ot = $("u14Ot").checked,
       key = $("u14O").value,
       val = function (r) {
         var x = r[key];
@@ -12580,7 +12592,7 @@ window.addEventListener("resize", function () {
       },
       rows = d.rows
         .filter(function (r) {
-          return r.premium >= p && (!cp || r.cp === cp) && (!sd || r.side === sd) && (!sy || r.sym === sy) && r.dte >= d0 && r.dte <= d1 && (!fl || r.flag);
+          return r.premium >= p && (!cp || r.cp === cp) && (!sd || r.side === sd) && (!sy || r.sym === sy) && r.dte >= d0 && r.dte <= d1 && (!fl || r.flag) && (!ot || (r.cp === "C" ? r.strike > r.spot : r.strike < r.spot));
         })
         .sort(function (a, b) {
           return val(b) - val(a);
@@ -12607,7 +12619,9 @@ window.addEventListener("resize", function () {
       $("u14Sum"),
       cc("Contracts shown", n(rows.length, 0), "of " + n(d.total, 0) + " scanned" + (d.total > d.rows.length ? " (top " + d.rows.length + " kept)" : "")) +
         cc("Call premium", u14m(sum(calls)), n(calls.length, 0) + " contracts") +
-        cc("Put premium", u14m(sum(rows) - sum(calls)), n(rows.length - calls.length, 0) + " contracts"),
+        cc("Put premium", u14m(sum(rows) - sum(calls)), n(rows.length - calls.length, 0) + " contracts") +
+        cc("Paid up (at ask)", u14m(sum(rows.filter(function (r) { return r.side === "ask"; }))), "last trade at or above the ask") +
+        cc("Hit (at bid)", u14m(sum(rows.filter(function (r) { return r.side === "bid"; }))), "last trade at or below the bid"),
     );
     var side = { ask: "at ask", bid: "at bid", mid: "between" };
     setHTML(
@@ -12618,7 +12632,7 @@ window.addEventListener("resize", function () {
               .map(function (r) {
                 return (
                   '<tr class="' + (r.flag ? "u14fl" : "") + '"><td class="ek"><a class="sym" href="#" data-sym="' + esc(r.sym) + '">' + esc(r.sym) + "</a> $" + esc(String(r.strike)) + (r.cp === "C" ? " call" : " put") +
-                  ' <span class="mut">' + esc(b6day(r.exp)) + " " + r.dte + "d</span></td>" +
+                  ' <span class="mut">' + esc(b6day(r.exp)) + " " + r.dte + "d · " + u14mny(r) + "</span></td>" +
                   '<td data-l="Premium" title="$' + n(r.premium, 0) + '"><b>' + u14m(r.premium) + "</b></td>" +
                   '<td data-l="Volume">' + n(r.vol, 0) + "</td>" +
                   '<td data-l="Open int.">' + n(r.oi, 0) + "</td>" +
@@ -12636,12 +12650,13 @@ window.addEventListener("resize", function () {
       $("u14Foot"),
       esc(
         (rows.length > shown.length ? "Showing the first " + shown.length + " of " + rows.length + ". " : "") +
+          (d.no_quote ? d.no_quote + " contract" + (d.no_quote === 1 ? "" : "s") + " with no bid/ask hidden (price is a stale last trade). " : "") +
           (d.errors.length ? "No data: " + d.errors.map(function (e) { return e.sym + " (" + e.error + ")"; }).join("; ") + ". " : "") +
           "Yellow bar = flagged. Fixed screen, not advice.",
       ),
     );
   }
-  ["u14P", "u14C", "u14S", "u14T", "u14O", "u14Fl", "u14D0", "u14D1"].forEach(function (id) {
+  ["u14P", "u14C", "u14S", "u14T", "u14O", "u14Fl", "u14Ot", "u14D0", "u14D1"].forEach(function (id) {
     $(id).addEventListener("input", u14draw);
     $(id).addEventListener("change", u14draw);
   });
@@ -12675,6 +12690,13 @@ window.addEventListener("resize", function () {
     return /^(markets|watch|grid|finder|gamma|positions|strat|unusual)$/.test(v) ? v : "ticker";
   }
   setView(hashView(), false);
+  function navSeek() {
+    var b = document.querySelector("#views button.on"), w = $("views");
+    if (b && w) w.scrollLeft = Math.max(0, b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2);
+  }
+  $("views").addEventListener("click", function () { setTimeout(navSeek, 0); });
+  window.addEventListener("hashchange", navSeek);
+  navSeek();
   window.addEventListener("hashchange", function () {
     setView(hashView(), false);
   });
