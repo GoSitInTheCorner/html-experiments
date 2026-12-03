@@ -2085,6 +2085,7 @@ body[data-view="unusual"] #vUnu {
         <a href="#sCandle">Candles</a><a href="#sHold">Holdings</a><a href="#sFlow">Flow</a><a href="#sAccum">Accumulation</a><a href="#sChain">Chain</a><a href="#sRes">Research</a>
       </nav>
     </header>
+    <div id="bkBanner" class="err hide" style="padding:4px 12px"></div>
     <div id="stick">
       <div class="ybar">
         <div id="yrng"></div>
@@ -3503,8 +3504,12 @@ function drawHold() {
       '<span class="c-ac"><button type="button" class="today" data-edit="' +
       i.id +
       '">Edit</button> <span class="star on" data-pid="' +
-      i.id +
-      '" title="Remove">✕</span></span>';
+      esc(i.id) +
+      '" data-lbl="' +
+      esc(i.label) +
+      '" data-mark="' +
+      esc(i.price == null ? "" : i.price) +
+      '" title="Close position">✕</span></span>';
     if (i.error) {
       h +=
         '<div class="hrow"><span class="c-nm"><b>' +
@@ -4728,8 +4733,10 @@ function drawAccum() {
             '<div class="pos"><div class="ph"><b>' +
             esc(a.label) +
             '</b> <span class="star on" data-pid="' +
-            a.id +
-            '" title="Remove">✕</span></div><div class="err">' +
+            esc(a.id) +
+            '" data-lbl="' +
+            esc(a.label) +
+            '" title="Close position">✕</span></div><div class="err">' +
             esc(a.error) +
             "</div></div>"
           );
@@ -4756,8 +4763,12 @@ function drawAccum() {
           n(a.spot) +
           (tm ? " | target $" + n(p.target) + " by " + p.by : "") +
           ' <span class="star on" data-pid="' +
-          a.id +
-          '" title="Remove">✕</span></div>';
+          esc(a.id) +
+          '" data-lbl="' +
+          esc(a.label) +
+          '" data-mark="' +
+          esc(a.mark == null ? "" : a.mark) +
+          '" title="Close position">✕</span></div>';
         h += recCard(a);
         h += bdCard(a);
         h += "<h4>Ranked: best value first</h4>";
@@ -5741,11 +5752,12 @@ function drawAccum() {
             return Promise.all([loadOptions(), loadWatch()]);
           });
         } else if (t.dataset && t.dataset.pid) {
-          apiFetch("/api/positions?id=" + encodeURIComponent(t.dataset.pid), {
-            method: "DELETE",
-          }).then(function () {
-            return Promise.all([loadAdv(), loadHold()]);
+          var cp = b6close({
+            id: t.dataset.pid,
+            label: t.dataset.lbl || "this position",
+            mark: t.dataset.mark === "" || t.dataset.mark == null ? null : Number(t.dataset.mark),
           });
+          if (cp) cp.then(function () { return loadAdv(); });
         } else if (t.dataset && t.dataset.k && t.classList.contains("hit")) {
           var tr = document.getElementById(
             "k" + String(t.dataset.k).replace(".", "_"),
@@ -8725,8 +8737,8 @@ function drawAccum() {
       })[0] || GTF[0],
       box = document.querySelectorAll("#vGrid .gcell")[i],
       f = box.querySelector("form");
-    f.querySelector("input").value = cell[0];
-    f.querySelector("select").value = tf[0];
+    if (document.activeElement !== f.querySelector("input")) f.querySelector("input").value = cell[0];   /* never overwrite a cell being typed */
+    if (document.activeElement !== f.querySelector("select")) f.querySelector("select").value = tf[0];
     f.querySelector(".gsym").textContent = cell[0];
     f.querySelector(".gsym").dataset.sym = cell[0];
     if (!GR.ch[i]) gBuild(i);
@@ -8820,8 +8832,9 @@ function drawAccum() {
     }
     if (VIEW.v === "watch") loadEarn();
     if (VIEW.v === "grid") loadGrid();
-    l3loadAlerts();
+    if (S.state === "regular" || ++_l3tick % 5 === 0) l3loadAlerts();   /* outside market hours: every 5 min */
   }, 60000);
+  var _l3tick = 0;
   var _refresh2 = refresh;
   refresh = function () {
     return Promise.all([_refresh2.apply(this, arguments), loadVol(), loadOIH()]);
@@ -11336,8 +11349,8 @@ function b6close(it) {
     "Close " + it.label + ". Exit price per share (starts at the mark; clear it to use the mark). Saved to Closed trades.",
     it.mark == null ? "" : String(Math.round(it.mark * 100) / 100),
   );
-  if (px === null) return;
-  apiFetch("/api/positions?id=" + encodeURIComponent(it.id) + "&exit=" + encodeURIComponent(px.trim()), {
+  if (px === null) return null;
+  return apiFetch("/api/positions?id=" + encodeURIComponent(it.id) + "&exit=" + encodeURIComponent(px.trim()), {
     method: "DELETE",
   })
     .then(function (r) {
@@ -11346,6 +11359,7 @@ function b6close(it) {
     .then(function (d) {
       if (d.error) {
         $("p6Err").textContent = d.error;
+        if (!$("p6Err").offsetParent) alert(d.error);
         return;
       }
       if (B6.sel === it.id) B6.sel = "";
@@ -13024,9 +13038,10 @@ $("pRules").addEventListener("click", function (e) {
 s19form();
 s19load();
 setInterval(function () {
-  if (!document.hidden)
-    s19load(); /* the server checks the rules on this call (cached 30 s) */
+  if (!document.hidden && (S.state === "regular" || ++s19tick % 5 === 0))
+    s19load(); /* the server checks the rules on this call (cached 30 s); outside market hours every 5 min */
 }, 60000);
+var s19tick = 0;
 
   /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
   function hashView() {
@@ -13044,6 +13059,16 @@ setInterval(function () {
   window.addEventListener("hashchange", function () {
     setView(hashView(), false);
   });
+  // L20: the server runs read-only from the backup copy when Z: was not mounted at start.
+  apiFetch("/api/state")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.backup) {
+        $("bkBanner").textContent = "Running from backup copy, data read-only. Mount Z: and restart the server.";
+        $("bkBanner").classList.remove("hide");
+      }
+    })
+    .catch(function () {});
 </script>
   </body>
 </html>
