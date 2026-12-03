@@ -13086,6 +13086,121 @@ setInterval(function () {
 }, 60000);
 var s19tick = 0;
 
+/* ===== layer 24 (2026-12-02): expected move per expiration (ATM straddle vs the IV figure) and forward volatility between expirations; page only, uses /api/vol and /api/options ===== */
+var L24 = { sym: null, now: 0, vol: null, opts: {} };
+(function () {
+  var p = document.createElement("div");
+  p.className = "panel hide";
+  p.id = "pEM";
+  p.innerHTML =
+    '<h3>Expected move and forward volatility <span class="note" id="l24Note"></span></h3><div class="err" id="l24Err"></div>' +
+    '<h4>Expected move by expiration: straddle vs implied volatility</h4><div class="tw"><table class="f4tbl" id="l24Em"></table></div>' +
+    '<div class="note">1 SD (IV) = spot x ATM IV x sqrt(time left), time to 4 PM ET on the expiration day. Straddle = call + put mid price at spot (linear between the two strikes around spot; last trade when there is no live bid/ask, marked LAST). A straddle is worth about 0.80 of a 1 SD move when priced from the same IV, so Straddle / IV = straddle divided by 0.80 x 1 SD. RICH = 10% or more above that, CHEAP = 10% or more below: the market pays more (or less) than the ATM IV says, often from skew, a report or a wide spread. Early-close days are treated as 4 PM.</div>' +
+    '<h4>Forward volatility: IV priced between two expirations</h4><div class="tw"><table class="f4tbl" id="l24Fw"></table></div>' +
+    '<div class="note">Forward IV = sqrt((IV2<sup>2</sup> x T2 - IV1<sup>2</sup> x T1) / (T2 - T1)): the volatility the curve implies for just the days between two expirations (the first row is from now). HIGH = 25% or more above the average of the other periods: an event is priced there. REPORT = the next earnings date falls in the period. n/a = a later expiration with less total variance than an earlier one (stale or crossed quotes).</div>';
+  $("pVol").insertAdjacentElement("afterend", p);
+  var YS = 31536000000;
+  function close(e) {
+    var y = +e.slice(0, 4), m = +e.slice(5, 7) - 1, d = +e.slice(8, 10);
+    var h = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(Date.UTC(y, m, d, 12)));
+    return Date.UTC(y, m, d, 16 - (h - 12));
+  }
+  function mid(q) {
+    if (!q) return null;
+    if (q.bid > 0 && q.ask > 0 && q.ask >= q.bid) return { v: (q.bid + q.ask) / 2, last: false };
+    return q.last > 0 ? { v: q.last, last: true } : null;
+  }
+  /* straddle at spot, linear between the nearest strikes below and above spot that have both a call and a put price */
+  function straddle(chain, S) {
+    var a = [];
+    (chain || []).forEach(function (r) {
+      var c = mid(r.C), q = mid(r.P);
+      if (c && q) a.push({ k: r.k, v: c.v + q.v, last: c.last || q.last });
+    });
+    var lo = null, hi = null;
+    a.forEach(function (x) {
+      if (x.k <= S && (!lo || x.k > lo.k)) lo = x;
+      if (x.k >= S && (!hi || x.k < hi.k)) hi = x;
+    });
+    if (!lo || !hi) return null;
+    var w = hi.k === lo.k ? 0 : (S - lo.k) / (hi.k - lo.k);
+    return { st: lo.v + w * (hi.v - lo.v), last: lo.last || hi.last };
+  }
+  function rows(v, S, now) {
+    return (v.exps || []).filter(function (x) { return x.atm > 0; }).map(function (x) {
+      var T = (close(x.exp) - now) / YS;
+      return { exp: x.exp, atm: x.atm, T: T, extra: !!x.extra };
+    }).filter(function (x) { return x.T > 0.0005; }).sort(function (a, b) { return a.T - b.T; });
+  }
+  function draw() {
+    var v = L24.vol, now = L24.now, ex = $("l24Em"), fw = $("l24Fw");
+    if (!v) return;
+    var sp = null;
+    Object.keys(L24.opts).forEach(function (k) { if (sp == null && L24.opts[k].spot > 0) sp = L24.opts[k].spot; });
+    var S = sp || v.spot, R = rows(v, S, now);
+    setHTML(ex,
+      '<tr class="hd"><th>Expiration</th><th>Days</th><th>ATM IV</th><th>1 SD (IV)</th><th>Straddle</th><th class="l3ph">Straddle range</th><th>Straddle / IV</th></tr>' +
+        R.map(function (x) {
+          var o = L24.opts[x.exp], st = o && !x.extra ? straddle(o.chain, S) : null, sd = S * x.atm / 100 * Math.sqrt(x.T);
+          var td = function (l, h) { return '<td data-l="' + l + '">' + h + "</td>"; }, tdp = function (l, h) { return '<td class="l3ph" data-l="' + l + '">' + h + "</td>"; };
+          var base = '<td class="ek">' + esc(x.exp) + (x.extra ? ' <span class="mut" data-tip="Added monthly expiration (no straddle loaded)">+</span>' : "") + "</td>" +
+            td("Days", n(x.T * 365, 1)) + td("ATM IV", n(x.atm, 1) + "%") + td("1 SD (IV)", "&plusmn;$" + n(sd) + " (" + n(sd / S * 100, 1) + "%)");
+          if (!st) return "<tr>" + base + td("Straddle", '<span class="mut">n/a</span>') + tdp("Straddle range", '<span class="mut">n/a</span>') + td("Straddle / IV", '<span class="mut">n/a</span>') + "</tr>";
+          var ratio = st.st / (0.7978845608 * sd), tag = ratio >= 1.1 ? ' <span class="chip dn" data-tip="Straddle prices 10% or more above what the ATM IV implies">RICH</span>' : ratio <= 0.9 ? ' <span class="chip up" data-tip="Straddle prices 10% or more below what the ATM IV implies">CHEAP</span>' : "";
+          return "<tr>" + base + td("Straddle", "&plusmn;$" + n(st.st) + " (" + n(st.st / S * 100, 1) + "%)" + (st.last ? ' <span class="chip" data-tip="No live bid/ask on the strikes used; last trades">LAST</span>' : "")) +
+            tdp("Straddle range", n(S - st.st) + " to " + n(S + st.st)) + td("Straddle / IV", n(ratio, 2) + tag) + "</tr>";
+        }).join(""));
+    var fwd = [], pw = 0, pT = 0, pe = null;
+    R.forEach(function (x) {
+      var w = x.atm * x.atm / 10000 * x.T, f = null;
+      if (x.T - pT > 0.0001 && w - pw > 0) f = Math.sqrt((w - pw) / (x.T - pT)) * 100;
+      fwd.push({ from: pe, to: x.exp, d: (x.T - pT) * 365, f: f, atm: x.atm });
+      pw = w; pT = x.T; pe = x.exp;
+    });
+    var ok = fwd.filter(function (r) { return r.f != null; });
+    var er = v.earn && v.earn.date ? v.earn.date : null;
+    setHTML(fw,
+      '<tr class="hd"><th>Period</th><th>Days</th><th>Forward IV</th><th>vs ATM IV at end</th><th></th></tr>' +
+        fwd.map(function (r) {
+          var td = function (l, h) { return '<td data-l="' + l + '">' + h + "</td>"; };
+          var oth = ok.filter(function (q) { return q !== r; }), av = oth.length >= 2 ? oth.reduce(function (s, q) { return s + q.f; }, 0) / oth.length : null;
+          var tags = "";
+          if (r.f != null && av != null && r.f >= 1.25 * av) tags += ' <span class="chip dn" data-tip="Forward IV is 25% or more above the average of the other periods: an event is priced here">HIGH</span>';
+          if (er && er <= r.to && (!r.from || er > r.from) && er >= new Date(now).toISOString().slice(0, 10)) tags += ' <span class="chip" data-tip="Next earnings date ' + esc(er) + ' falls in this period">REPORT</span>';
+          return '<tr><td class="ek">' + (r.from ? esc(r.from.slice(5)) : "now") + " &rarr; " + esc(r.to.slice(5)) + "</td>" + td("Days", n(r.d, 1)) +
+            td("Forward IV", r.f == null ? '<span class="mut" data-tip="Total variance falls between these expirations">n/a</span>' : n(r.f, 1) + "%") +
+            td("vs ATM IV at end", r.f == null ? '<span class="mut">n/a</span>' : (r.f - r.atm > 0 ? "+" : "") + n(r.f - r.atm, 1) + " pts") + td("", tags) + "</tr>";
+        }).join(""));
+    $("l24Note").textContent = "spot $" + n(S) + ", as of " + (v.asof || "");
+  }
+  window.l24draw = draw;
+  window.l24load = function () {
+    var sym = S.sym, q = encodeURIComponent(sym);
+    return Promise.all([api("/api/vol?sym=" + q), api("/api/options?sym=" + q)]).then(function (r) {
+      var v = r[0], o = r[1];
+      if (sym !== S.sym) return;
+      if (v.error || o.error || !v.exps || !o.exps) {
+        $("pEM").classList.add("hide");
+        return;
+      }
+      var now = Date.now(), opts = {};
+      opts[o.exp] = o;
+      return Promise.all(o.exps.filter(function (e) { return e !== o.exp; }).map(function (e) {
+        return api("/api/options?sym=" + q + "&exp=" + encodeURIComponent(e)).then(function (d) { if (!d.error) opts[e] = d; });
+      })).then(function () {
+        if (sym !== S.sym) return;
+        L24.sym = sym; L24.now = now; L24.vol = v; L24.opts = opts;
+        $("l24Err").textContent = "";
+        $("pEM").classList.remove("hide");
+        draw();
+      });
+    });
+  };
+  var _r24 = refresh;
+  refresh = function () { return Promise.all([_r24.apply(this, arguments), window.l24load()]); };
+  window.l24load();
+})();
+
   /* start in the view named by the URL hash (#markets, #watch, #grid, #finder, #gamma, #positions, #strat, #unusual) */
   function hashView() {
     var v = location.hash.slice(1);
