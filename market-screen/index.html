@@ -3988,8 +3988,8 @@ function drawAccum() {
             '<div class="f4sum">' +
               c("Next earnings", esc(x.date.slice(5)), (x.days < 0 ? -x.days + " d ago" : x.days === 0 ? "today" : "in " + x.days + " d") + (x.days >= 0 && x.days <= 7 ? " (soon)" : "")) +
               (em
-                ? c("Expected move", "&plusmn;" + n(x.em_pct, 1) + "%", "&plusmn;$" + n(x.straddle) + ", " + n(x.lo) + " to " + n(x.hi) + (x.quoted ? "" : " (last trades)")) +
-                  c("Straddle", n(x.strike, x.strike % 1 ? 1 : 0) + " C+P", "exp " + esc(x.exp) + (x.iv ? ", IV " + n(x.iv * 100, 0) + "%" : ""))
+                ? c("Expected move", "&plusmn;" + n(x.em_pct, 1) + "%", "&plusmn;$" + n(x.straddle) + ", " + n(x.lo) + " to " + n(x.hi) + (x.quoted ? "" : " (last trades)") + (x.gap > 3 ? ". Nearest expiry is " + x.gap + " d after the report, so this overstates the move" : "")) +
+                  c("Straddle", n(x.strike, x.strike % 1 ? 1 : 0) + " C+P", "exp " + esc(x.exp) + (x.gap > 0 ? " (" + x.gap + " d after)" : "") + (x.iv ? ", IV " + n(x.iv * 100, 0) + "%" : ""))
                 : c("Expected move", "n/a", "no straddle quote")) +
               (x.avg_move != null
                 ? c("Avg past move", n(x.avg_move, 1) + "%", "last " + x.hist.length + " reports" + (em && x.avg_move ? ", implied/past " + n(x.em_pct / x.avg_move, 2) + "x" : ""))
@@ -8605,7 +8605,7 @@ function drawAccum() {
           return (
             "<tr>" + s + '<td data-l="Report">' + (soon ? '<span class="chip">ER</span>' : "") + esc(x.date) + '</td><td data-l="Days">' + x.days + "</td>" +
             (x.em_pct != null
-              ? '<td data-l="Expected move"><b>&plusmn;' + n(x.em_pct, 1) + "%</b> ($" + n(x.straddle) + ")" + (x.quoted ? "" : ' <span class="chip" data-tip="No live bid/ask on the ATM pair; uses last trades">LAST</span>') + '</td><td data-l="Range">' + n(x.lo) + " to " + n(x.hi) + '</td><td data-l="Straddle">' + n(x.strike, x.strike % 1 ? 1 : 0) + ' C+P</td><td data-l="Exp">' + x.exp + '</td><td data-l="ATM IV">' + (x.iv ? n(x.iv * 100, 0) + "%" : "n/a") + "</td>"
+              ? '<td data-l="Expected move"><b>&plusmn;' + n(x.em_pct, 1) + "%</b> ($" + n(x.straddle) + ")" + (x.quoted ? "" : ' <span class="chip" data-tip="No live bid/ask on the ATM pair; uses last trades">LAST</span>') + '</td><td data-l="Range">' + n(x.lo) + " to " + n(x.hi) + '</td><td data-l="Straddle">' + n(x.strike, x.strike % 1 ? 1 : 0) + ' C+P</td><td data-l="Exp">' + x.exp + (x.gap > 3 ? ' <span class="chip" data-tip="Nearest expiry is ' + x.gap + ' days after the report; the straddle overstates the move">FAR</span>' : "") + '</td><td data-l="ATM IV">' + (x.iv ? n(x.iv * 100, 0) + "%" : "n/a") + "</td>"
               : '<td colspan="5" class="mut">' + esc(x.err || "No listed expiration after the report") + "</td>") +
             '<td data-l="Avg past move">' + (x.avg_move != null ? n(x.avg_move, 1) + "%" : "-") + '</td><td data-l="Implied / past">' + (ratio != null ? '<span class="' + (ratio > 1.2 ? "dn" : ratio < 0.8 ? "up" : "") + '">' + n(ratio, 2) + "x</span>" : "-") + '</td><td data-l="Last 8">' + mv(x.hist) + "</td></tr>"
           );
@@ -10733,6 +10733,8 @@ function hdrSync() {
     '<div class="err" id="p6ScE"></div><div><button type="button" id="scRst">Reset sliders</button></div>' +
     '<div class="f4sum" id="p6ScS"></div><div id="p6ScC"></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6ScT"></table></div></div>' +
+    '<div id="p6EbW" class="hide"><h4>Through earnings <span class="note" id="p6EbN"></span></h4>' +
+    '<div class="tw"><table class="l3card f4tbl" id="p6Eb"></table></div><div class="note" id="p6EbS"></div></div>' +
     '<h4 id="p6CTH">Closed trades <span class="note" id="p6CTN"></span></h4>' +
     '<div class="f4sum" id="p6CSum"></div><div id="p6CC"></div><div class="tw"><table class="f4tbl" id="p6CBy"></table></div>' +
     '<div class="tw"><table class="l3card f4tbl" id="p6CT"></table></div>' +
@@ -11578,6 +11580,45 @@ function b6sc() {
   if (+$("scD").value > mx) $("scD").value = mx;
   b6scLab();
   b6scGo();
+  b6eb();
+}
+/* ===== layer 17 (2026-12-02): whole book through each ticker's next earnings ===== */
+function b6eb() {
+  var seq = (B6.ebSeq = (B6.ebSeq || 0) + 1);
+  api("/api/earnbook").then(function (d) {
+    if (seq !== B6.ebSeq) return;
+    var w = $("p6EbW");
+    if (d.error || !d.rows.length) {
+      w.classList.toggle("hide", !(d.skipped && d.skipped.length));
+      setHTML($("p6EbN"), "");
+      setHTML($("p6Eb"), "");
+      setHTML($("p6EbS"), d.skipped && d.skipped.length ? esc(d.skipped.map(function (x) { return x.sym + ": " + x.why; }).join("; ")) : "");
+      return;
+    }
+    w.classList.remove("hide");
+    var lab = d.moves.map(function (m) {
+        return m === 0 ? "No move" : (m > 0 ? "+" : "-") + (Math.abs(m) === 1 ? "" : "1/2 ") + "move";
+      }),
+      cells = function (a) {
+        return a.map(function (v, k) {
+          return '<td data-l="' + lab[k] + '" class="' + b6c(v) + '">' + b6d(v, 0) + "</td>";
+        }).join("");
+      },
+      rows = "";
+    d.rows.forEach(function (r) {
+      var far = r.em_src !== "straddle";
+      rows +=
+        '<tr><td class="ek"><b>' + esc(r.sym) + "</b> " + esc(r.date.slice(5)) + ' <span class="mut">' + esc(r.when || "") + ", " + r.days + ' d</span><div class="mut">move &plusmn;' + n(r.em_pct, 1) + "%" + (far ? " (past average; straddle expiry is " + r.gap + " d after)" : "") +
+        (r.iv_from ? ", IV " + n(r.iv_from * 100, 0) + "% to " + n(r.iv_to * 100, 0) + "%" : "") + "</div></td>" +
+        "<td data-l=\"\"><span class=\"mut\">with IV drop</span></td>" + cells(r.crush) + "</tr>" +
+        '<tr class="mut"><td data-l=""></td><td data-l=""><span class="mut">IV unchanged</span></td>' + cells(r.flat) + "</tr>";
+    });
+    rows +=
+      '<tr class="b6tot"><td class="ek"><b>Book</b></td><td><span class="mut">with IV drop</span></td>' + cells(d.total.crush) + '</tr><tr class="b6tot mut"><td></td><td><span class="mut">IV unchanged</span></td>' + cells(d.total.flat) + "</tr>";
+    setHTML($("p6EbN"), esc("P/L against entry just after each report · " + d.asof));
+    setHTML($("p6Eb"), '<tr class="hd"><th>Report</th><th></th>' + lab.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows);
+    setHTML($("p6EbS"), "Move = the straddle expected move of the ticker. IV drop removes the implied report variance from every leg that outlives it (never below half the leg IV)." + (d.skipped.length ? " Left out: " + esc(d.skipped.map(function (x) { return x.sym + " (" + x.why + ")"; }).join("; ")) + "." : ""));
+  });
 }
 function b6scGo() {
   var q = "move=" + encodeURIComponent($("scM").value) + "&days=" + encodeURIComponent($("scD").value) + "&ivchg=" + encodeURIComponent($("scI").value) + (b14moves() ? "&moves=" + encodeURIComponent(b14moves()) : ""),
