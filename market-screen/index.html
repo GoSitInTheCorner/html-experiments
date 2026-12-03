@@ -1476,8 +1476,17 @@ table.oih {
   margin-left: 6px;
 }
 @media (max-width: 600px) {
+  #chain [data-ph],
+  #p6BK tr > :nth-child(2),
   .l3ph {
     display: none;
+  }
+  #chain td,
+  #chain th,
+  #p6BK td,
+  #p6BK th {
+    padding-left: 4px;
+    padding-right: 4px;
   }
   .brt .barx {
     display: none;
@@ -2366,6 +2375,10 @@ body[data-view="unusual"] #vUnu {
               <button data-v="C">Calls</button><button data-v="P">Puts</button
               ><button data-v="B">Both</button>
             </div>
+            <div class="seg" id="cCols" title="Columns">
+              <button data-v="P">Price</button><button data-v="G">Greeks</button
+              ><button data-v="O">Odds</button>
+            </div>
             <select id="expsel"></select>
             <button type="button" class="today" data-today="exp:expsel" title="Nearest expiration on or after today">Today</button>
             <label class="fl"
@@ -2386,7 +2399,13 @@ body[data-view="unusual"] #vUnu {
             Highlighted row = at the money. Orange volume = volume above open
             interest (new positions today; a flag, not proof of direction). Mark
             = (bid+ask)/2. Star = add to watchlist. Tap a bar in the graphic to
-            jump to that strike.
+            jump to that strike. Greeks: theta = $ per share per day, vega = $
+            per share per 1 IV point, spread = (ask-bid)/mark (wide = costly to
+            trade). Odds (for a buyer at the mark, held to expiry): breakeven,
+            the move it needs, time value, chance to finish in the money, and
+            chance to finish past the breakeven. Odds are market-implied
+            (Black-Scholes at the row IV), not a forecast. A seller's chance of
+            profit is 100% minus the buyer's.
           </div>
         </div>
         <div class="panel" id="pGrid">
@@ -4304,18 +4323,16 @@ function drawAccum() {
           }),
           d,
         );
-        var one =
-          "<th></th><th>Bid</th><th>Ask</th><th>Mark</th><th>Last</th><th>Chg</th><th>Vol</th><th>OI</th><th>V/OI</th><th>IV</th><th>Delta</th>";
+        var cs = CCOLS[S.cols] || CCOLS.P,
+          ths = cs.map(function (c) {
+            return "<th" + (c[3] ? " data-ph" : "") + ' title="' + c[2] + '">' + c[0] + "</th>";
+          }),
+          nc = cs.length + 1;
         var h =
           S.side === "B"
-            ? '<tr><th colspan="11">CALLS</th><th class="k">Strike</th><th colspan="11">PUTS</th></tr>' +
-              '<tr><th></th><th>Bid</th><th>Ask</th><th>Mark</th><th>Last</th><th>Chg</th><th>Vol</th><th>OI</th><th>V/OI</th><th>IV</th><th>Delta</th><th class="k"></th><th>Delta</th><th>IV</th><th>V/OI</th><th>OI</th><th>Vol</th><th>Chg</th><th>Last</th><th>Mark</th><th>Ask</th><th>Bid</th><th></th></tr>'
-            : '<tr><th class="k">Strike</th>' +
-              one.replace(
-                "<th></th>",
-                "<th>" + (S.side === "C" ? "CALLS" : "PUTS") + "</th>",
-              ) +
-              "</tr>";
+            ? '<tr><th colspan="' + nc + '">CALLS</th><th class="k">Strike</th><th colspan="' + nc + '">PUTS</th></tr>' +
+              "<tr><th></th>" + ths.join("") + '<th class="k"></th>' + ths.slice().reverse().join("") + "<th></th></tr>"
+            : '<tr><th class="k">Strike</th><th>' + (S.side === "C" ? "CALLS" : "PUTS") + "</th>" + ths.join("") + "</tr>";
         rows.forEach(function (r) {
           h +=
             "<tr" +
@@ -4337,7 +4354,7 @@ function drawAccum() {
         });
         if (!rows.length)
           h +=
-            '<tr><td colspan="23" class="mut" style="text-align:left">No strikes match the filter.</td></tr>';
+            '<tr><td colspan="' + (2 * nc + 1) + '" class="mut" style="text-align:left">No strikes match the filter.</td></tr>';
         setHTML($("chain"), h);
       }
       /* strike x expiration grid (one CBOE fetch holds every expiration) */
@@ -4473,6 +4490,7 @@ function drawAccum() {
         [
           ["gSide", S.gside],
           ["cSide", S.side],
+          ["cCols", S.cols],
         ].forEach(function (x) {
           Array.prototype.forEach.call($(x[0]).children, function (b) {
             b.className = b.dataset.v === x[1] ? "on" : "";
@@ -4488,6 +4506,15 @@ function drawAccum() {
       $("cSide").onclick = function (e) {
         if (!e.target.dataset.v) return;
         S.side = e.target.dataset.v;
+        segs();
+        renderOptions();
+      };
+      $("cCols").onclick = function (e) {
+        if (!e.target.dataset.v) return;
+        S.cols = e.target.dataset.v;
+        try {
+          localStorage.setItem("ms.ccols", S.cols);
+        } catch (x) {}
         segs();
         renderOptions();
       };
@@ -4519,6 +4546,7 @@ function drawAccum() {
         '<span style="color:var(--warn)">Sell now</span><span style="color:var(--acc)">Hold</span><span style="color:#b388ff">Roll</span><span>(label colours in the ranked list)</span><span><span class="sw" style="background:var(--up)"></span>green $ = gain</span><span><span class="sw" style="background:var(--dn)"></span>red $ = loss</span><span>By-date matrix: <span class="sw" style="background:hsl(168,60%,38%)"></span>gain <span class="sw" style="background:hsl(1,65%,40%)"></span>loss, outline = your by date</span><span>Best moves: green $ = gain, red $ = loss; Expected vs Market-implied shows whether the edge is real moves or just pricing</span><span>Timing chart: <span class="sw" style="background:#4da3ff"></span>daily return <span class="sw" style="background:#f0b429"></span>overnight gap</span><span>Timing and Ticket buttons only fill in forms; nothing is sent to a broker</span>',
       );
       S.side = window.innerWidth < 700 ? "C" : "B";
+      S.cols = { P: 1, G: 1, O: 1 }[localStorage.getItem("ms.ccols")] ? localStorage.getItem("ms.ccols") : "P";
       S.gside = "C";
       S.gmetric = "0";
       segs();
@@ -4570,8 +4598,54 @@ function drawAccum() {
           renderGrid();
         });
       }
+      /* layer 29: chain column sets [header, cell, tooltip]. Price = the quote; Greeks and Odds come from /api/options (server Black-Scholes). */
+      function pc0(x) {
+        return x == null ? "n/a" : n(x * 100, 0) + "%";
+      }
+      function sprTd(r) {
+        return "<td" + (r.spr != null && r.spr > 0.1 ? ' class="dn"' : "") + ">" + (r.spr == null ? "n/a" : n(r.spr * 100, 0) + "%") + "</td>";
+      }
+      var CCOLS = {
+        P: [
+          ["Bid", function (r) { return "<td>" + n(r.bid) + "</td>"; }, "Bid"],
+          ["Ask", function (r) { return "<td>" + n(r.ask) + "</td>"; }, "Ask"],
+          ["Mark", function (r) { return "<td><b>" + n(mark(r)) + "</b></td>"; }, "(bid+ask)/2"],
+          ["Last", function (r) { return "<td>" + n(r.last) + "</td>"; }, "Last trade"],
+          ["Chg", function (r) {
+            var ch = r.change;
+            return '<td class="' + (ch == null ? "" : ch >= 0 ? "up" : "dn") + '">' + (ch == null ? "n/a" : (ch >= 0 ? "+" : "") + n(ch)) + "</td>";
+          }, "Change today"],
+          ["Vol", function (r) { return "<td" + (r.vol > r.oi && r.vol > 0 ? ' class="flag"' : "") + ">" + n(r.vol, 0) + "</td>"; }, "Volume today"],
+          ["OI", function (r) { return "<td>" + n(r.oi, 0) + "</td>"; }, "Open interest"],
+          ["V/OI", function (r) { return "<td>" + (r.oi > 0 ? n(r.vol / r.oi, 2) : "n/a") + "</td>"; }, "Volume / open interest"],
+          ["IV", function (r) { return "<td>" + (r.iv ? n(r.iv * 100, 1) + "%" : "n/a") + "</td>"; }, "Implied volatility"],
+          ["Delta", function (r) { return "<td>" + (r.delta == null ? "n/a" : n(r.delta, 2)) + "</td>"; }, "Delta"],
+        ],
+        G: [
+          ["Mark", function (r) { return "<td><b>" + n(mark(r)) + "</b></td>"; }, "(bid+ask)/2"],
+          ["IV", function (r) { return "<td>" + (r.iv ? n(r.iv * 100, 1) + "%" : "n/a") + "</td>"; }, "Implied volatility", 1],
+          ["Delta", function (r) { return "<td>" + (r.delta == null ? "n/a" : n(r.delta, 2)) + "</td>"; }, "Delta: option move per $1 stock move"],
+          ["Gamma", function (r) { return "<td>" + (r.gamma == null ? "n/a" : n(r.gamma, 3)) + "</td>"; }, "Gamma: delta change per $1 stock move"],
+          ["Theta", function (r) { return '<td class="' + (r.theta < 0 ? "dn" : "") + '">' + (r.theta == null ? "n/a" : n(r.theta, 3)) + "</td>"; }, "Theta: $ per share per calendar day"],
+          ["Vega", function (r) { return "<td>" + (r.vega == null ? "n/a" : n(r.vega, 3)) + "</td>"; }, "Vega: $ per share per 1 IV point"],
+          ["Spread", sprTd, "(ask-bid)/mark; red above 10%"],
+        ],
+        O: [
+          ["Mark", function (r) { return "<td><b>" + n(mark(r)) + "</b></td>"; }, "(bid+ask)/2"],
+          ["B/E", function (r) { return "<td>" + (r.be == null ? "n/a" : n(r.be)) + "</td>"; }, "Breakeven at expiry for a buyer at the mark"],
+          ["Needs", function (r) {
+            var v = r.be_pct == null ? null : Math.round(r.be_pct * 1000) / 10 || 0;   /* || 0 turns -0 into 0, so no "-0.0%" */
+            return '<td class="' + (v == null ? "" : v >= 0 ? "up" : "dn") + '">' + (v == null ? "n/a" : (v >= 0 ? "+" : "") + n(v, 1) + "%") + "</td>";
+          }, "Stock move from spot to the breakeven"],
+          ["Time val", function (r) { return "<td>" + (r.ext == null ? "n/a" : n(r.ext)) + "</td>"; }, "Mark minus intrinsic value (below 0 = stale quote)", 1],
+          ["ITM", function (r) { return "<td>" + pc0(r.pitm) + "</td>"; }, "Market-implied chance to finish in the money"],
+          ["Profit", function (r) { return "<td><b>" + pc0(r.pop) + "</b></td>"; }, "Market-implied chance a buyer profits at expiry (finishes past the breakeven)"],
+          ["Spread", sprTd, "(ask-bid)/mark; red above 10%"],
+        ],
+      };
       function side(r, rev) {
-        if (!r) return '<td colspan="11" class="mut">-</td>';
+        var cs = CCOLS[S.cols] || CCOLS.P;
+        if (!r) return '<td colspan="' + (cs.length + 1) + '" class="mut">-</td>';
         var star =
           '<td><span class="star' +
           (watching[r.occ] ? " on" : "") +
@@ -4580,25 +4654,9 @@ function drawAccum() {
           '" title="Watch">' +
           (watching[r.occ] ? "★" : "☆") +
           "</span></td>";
-        var vf = r.vol > r.oi && r.vol > 0 ? ' class="flag"' : "";
-        var ch = r.change,
-          cc = ch == null ? "" : ch >= 0 ? "up" : "dn";
-        var tds = [
-          "<td>" + n(r.bid) + "</td>",
-          "<td>" + n(r.ask) + "</td>",
-          "<td><b>" + n(mark(r)) + "</b></td>",
-          "<td>" + n(r.last) + "</td>",
-          '<td class="' +
-            cc +
-            '">' +
-            (ch == null ? "n/a" : (ch >= 0 ? "+" : "") + n(ch)) +
-            "</td>",
-          "<td" + vf + ">" + n(r.vol, 0) + "</td>",
-          "<td>" + n(r.oi, 0) + "</td>",
-          "<td>" + (r.oi > 0 ? n(r.vol / r.oi, 2) : "n/a") + "</td>",
-          "<td>" + (r.iv ? n(r.iv * 100, 1) + "%" : "n/a") + "</td>",
-          "<td>" + (r.delta == null ? "n/a" : n(r.delta, 2)) + "</td>",
-        ];
+        var tds = cs.map(function (c) {
+          return c[3] ? c[1](r).replace("<td", "<td data-ph") : c[1](r);
+        });
         if (rev) {
           tds.reverse();
           return tds.join("") + star;
@@ -11303,8 +11361,8 @@ function b6draw() {
   var bkN = function (iso) {
       return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
     },
-    nowD = new Date(),
-    td = bkN(nowD.getFullYear() + "-" + ("0" + (nowD.getMonth() + 1)).slice(-2) + "-" + ("0" + nowD.getDate()).slice(-2)),
+    etD = etToday(),   /* layer 29: market (New York) date, not the browser date */
+    td = bkN(etD),
     wkEnd = td + ((7 - new Date(td * 864e5).getUTCDay()) % 7),
     moEnd = 0,
     bk = [
@@ -11314,7 +11372,7 @@ function b6draw() {
       { k: "Later", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
       { k: "Stock shares", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
     ];
-  moEnd = bkN(nowD.getFullYear() + "-" + ("0" + (nowD.getMonth() + 1)).slice(-2) + "-" + ("0" + new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate()).slice(-2));
+  moEnd = bkN(etD.slice(0, 8) + ("0" + new Date(Date.UTC(+etD.slice(0, 4), +etD.slice(5, 7), 0)).getUTCDate()).slice(-2));
   be.forEach(function (b) {
     var o = b.exp ? bkN(b.exp) : 0,
       g = !b.exp ? bk[4] : o <= wkEnd ? bk[0] : o <= wkEnd + 7 ? bk[1] : o <= moEnd ? bk[2] : bk[3];
