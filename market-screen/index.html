@@ -2020,6 +2020,30 @@ body[data-view="unusual"] #vUnu {
   font-size: 12px;
   height: 28px;
 }
+#vUnu label.chk input {
+  width: auto;
+  margin: 0;
+}
+#earn1:empty {
+  display: none;
+}
+#earn1 {
+  margin: 8px 0;
+}
+#earn1 .f4sum {
+  margin: 4px 0;
+}
+.s7sl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.s7sl input {
+  flex: 1;
+  min-width: 0;
+}
 #vUnu tr.u14fl td:first-child {
   box-shadow: inset 3px 0 0 #f0b429;
 }
@@ -2181,6 +2205,7 @@ body[data-view="unusual"] #vUnu {
       <div id="sRes">
         <div class="panel" id="pQuote">
               <h3>Key stats <span class="note" id="qnote"></span></h3>
+              <div id="earn1"></div>
               <div class="stats" id="stats"></div>
               <div class="err" id="qerr"></div>
             </div>
@@ -3939,6 +3964,38 @@ function drawAccum() {
           h += row("Industry", esc(q.industry || "n/a"));
           h += row("Analyst", esc(q.analyst || "n/a"));
           setHTML($("stats"), h);
+          loadEarn1();
+        });
+      }
+      /* next earnings + straddle expected move for the ticker on screen (same numbers as the calendar row) */
+      function loadEarn1() {
+        var sym = S.sym,
+          seq = (S.eSeq = (S.eSeq || 0) + 1);
+        if (S.e1 !== sym) setHTML($("earn1"), "");
+        return api("/api/earn1?sym=" + encodeURIComponent(sym)).then(function (x) {
+          if (seq !== S.eSeq || sym !== S.sym) return;
+          S.e1 = sym;
+          if (x.error || !x.date) {
+            setHTML($("earn1"), "");
+            return;
+          }
+          var c = function (l, v, sub) {
+              return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+            },
+            em = x.em_pct != null;
+          setHTML(
+            $("earn1"),
+            '<div class="f4sum">' +
+              c("Next earnings", esc(x.date.slice(5)), (x.days < 0 ? -x.days + " d ago" : x.days === 0 ? "today" : "in " + x.days + " d") + (x.days >= 0 && x.days <= 7 ? " (soon)" : "")) +
+              (em
+                ? c("Expected move", "&plusmn;" + n(x.em_pct, 1) + "%", "&plusmn;$" + n(x.straddle) + ", " + n(x.lo) + " to " + n(x.hi) + (x.quoted ? "" : " (last trades)")) +
+                  c("Straddle", n(x.strike, x.strike % 1 ? 1 : 0) + " C+P", "exp " + esc(x.exp) + (x.iv ? ", IV " + n(x.iv * 100, 0) + "%" : ""))
+                : c("Expected move", "n/a", "no straddle quote")) +
+              (x.avg_move != null
+                ? c("Avg past move", n(x.avg_move, 1) + "%", "last " + x.hist.length + " reports" + (em && x.avg_move ? ", implied/past " + n(x.em_pct / x.avg_move, 2) + "x" : ""))
+                : "") +
+              "</div>",
+          );
         });
       }
       function loadFinra() {
@@ -11688,6 +11745,7 @@ setInterval(function () {
     '<div class="f4exp" id="s7Add"><span class="mut">Add leg</span><button type="button" data-a="C">+ Call</button><button type="button" data-a="P">+ Put</button><button type="button" data-a="S">+ Stock</button></div>' +
     '<div class="f4sum" id="s7Sum"></div>' +
     '<h4 id="s7ChH"></h4><div class="lgd" id="s7Lg"></div><div id="s7Ch"></div>' +
+    '<div class="s7sl" id="s7SlW"><span>Date</span><input type="range" id="s7Sl" min="0" max="20" step="1" value="0" aria-label="P/L date slider" /><b id="s7SlL"></b></div><div class="f4sum" id="s7SlC"></div>' +
     '<h4 id="s7GrH"></h4><div class="tw"><table class="f4tbl b6grid s7grid" id="s7Gr"></table></div>' +
     '<div class="note" id="s7Foot"></div>' +
     '<details class="how"><summary>How this works</summary><div class="note">' +
@@ -12105,8 +12163,9 @@ function s7draw() {
     $("s7Exp").scrollLeft = Math.max(0, on.offsetLeft - 80);
   s7legs(false);
   $("s7Add").style.display = S7.legs.length >= S7MAX ? "none" : "";
+  $("s7SlW").style.display = d.curve ? "" : "none";
   if (!d.curve) {
-    ["s7Sum", "s7ChH", "s7Lg", "s7Ch", "s7GrH", "s7Gr", "s7Foot"].forEach(
+    ["s7Sum", "s7SlC", "s7ChH", "s7Lg", "s7Ch", "s7GrH", "s7Gr", "s7Foot"].forEach(
       function (id) {
         setHTML($(id), "");
       },
@@ -12211,6 +12270,7 @@ function s7draw() {
   setHTML(
     $("s7Lg"),
     lgdS([
+      ["#26a69a", "slider date"],
       ["#4da3ff", "at expiration " + s7md(d.horizon)],
       ["#b388ff", "halfway " + s7md(d.mid_date), 1],
       ["#d8dde4", "today", 1],
@@ -12305,7 +12365,8 @@ function s7chart() {
     el.innerHTML = "";
     return;
   }
-  var all = c.exp.concat(c.now, c.mid),
+  var sl = c.sl[S7.sl] || c.now,
+    all = c.exp.concat(c.now, c.mid, sl),
     lo = Math.min(0, Math.min.apply(null, all)),
     hi = Math.max(0, Math.max.apply(null, all)),
     pad = (hi - lo) * 0.08 || 1,
@@ -12356,9 +12417,42 @@ function s7chart() {
       { pts: pts(c.now), c: "#d8dde4", dash: "2 3", w: 1.5 },
       { pts: pts(c.mid), c: "#b388ff", dash: "6 3", w: 1.5 },
       { pts: pts(c.exp, 1), c: "#4da3ff", w: 2 },
+      { pts: pts(sl), c: "#26a69a", w: 2.5 },
     ],
   });
+  s7slCards();
 }
+S7.sl = 0;
+/* slider label and cards: P/L at the slider date for the current price and one expected move up and down (curve points are exact) */
+function s7slCards() {
+  var d = S7.d,
+    c = d && d.curve;
+  if (!c) return;
+  var k = Math.min(S7.sl, c.sl.length - 1),
+    a = c.sl[k],
+    at = function (x) {
+      var j = c.xs.reduce(function (b, v, i) {
+        return Math.abs(v - x) < Math.abs(c.xs[b] - x) ? i : b;
+      }, 0);
+      return Math.abs(c.xs[j] - x) < 1e-3 ? a[j] : null;
+    },
+    cd = function (l, x, sub) {
+      var v = at(x);
+      return '<div class="f4c"><div class="mut">' + l + "</div><b" + (v == null ? "" : ' class="' + (v >= 0 ? "up" : "dn") + '"') + ">" + (v == null ? "n/a" : s7m(v)) + '</b><div class="mut">' + sub + "</div></div>";
+    };
+  $("s7Sl").value = k;
+  setHTML($("s7SlL"), k === 0 ? "today" : s7day(c.sl_dates[k]) + " (" + s7dte(c.sl_dates[k]) + "d)");
+  setHTML(
+    $("s7SlC"),
+    cd("P/L at $" + n(d.spot), d.spot, "stock unchanged, " + (k === 0 ? "today" : s7md(c.sl_dates[k]))) +
+      cd("P/L at $" + n(d.spot + d.em), d.spot + d.em, "+1 SD") +
+      cd("P/L at $" + n(d.spot - d.em), d.spot - d.em, "-1 SD"),
+  );
+}
+$("s7Sl").addEventListener("input", function () {
+  S7.sl = +this.value;
+  s7chart();
+});
 function s7setSym(s) {
   $("s7Sym").value = s;
   s7load();
