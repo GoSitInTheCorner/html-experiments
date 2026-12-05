@@ -1482,6 +1482,10 @@ table.oih {
   .l3ph {
     display: none;
   }
+  .b6nb {
+    display: block;
+    font-size: 10px;
+  }
   #chain td,
   #chain th,
   #p6BK td,
@@ -2246,6 +2250,22 @@ body[data-view="unusual"] #vUnu {
               <div id="earn1"></div>
               <div class="stats" id="stats"></div>
               <div class="err" id="qerr"></div>
+            </div>
+            <div class="panel" id="pLevels">
+              <h3>Levels <span class="note" id="lvnote"></span></h3>
+              <div id="lvout" class="note">Loading...</div>
+            </div>
+            <div class="panel" id="pSize">
+              <h3>Size a trade <span class="note">risk-based; math only, places nothing</span></h3>
+              <form id="szForm" class="posform" onsubmit="return false">
+                <label>Risk $<input id="szRisk" type="number" step="10" min="1" inputmode="decimal" /></label>
+                <label>Trade<select id="szMode"><option value="S">Stock (long or short)</option><option value="O">Option (bought)</option></select></label>
+                <label id="szL1"><span id="szT1">Entry</span><input id="szA" type="number" step="0.01" min="0" inputmode="decimal" /></label>
+                <label id="szL2"><span id="szT2">Stop</span><input id="szB" type="number" step="0.01" min="0" inputmode="decimal" /></label>
+                <label><span>Target (optional)</span><input id="szC" type="number" step="0.01" min="0" inputmode="decimal" /></label>
+                <button type="button" id="szAtr" class="today">Fill from ATR</button>
+              </form>
+              <div id="szOut" class="note"></div>
             </div>
             <div class="panel" id="pFinra">
               <h3>FINRA daily short volume</h3>
@@ -4033,8 +4053,122 @@ function drawAccum() {
           h += row("Analyst", esc(q.analyst || "n/a"));
           setHTML($("stats"), h);
           loadEarn1();
+          loadLevels();
         });
       }
+      /* layer 31: levels ladder (/api/levels) and risk-based trade sizing. Sizing is client-side math on the typed numbers. */
+      function loadLevels() {
+        var sym = S.sym;
+        if (S.lv && S.lv.sym === sym && Date.now() - S.lvAt < 120000) return renderLevels();
+        return api("/api/levels?sym=" + encodeURIComponent(sym)).then(function (d) {
+          if (sym !== S.sym) return;
+          if (d.error) {
+            S.lv = null;
+            setHTML($("lvout"), '<div class="err">' + esc(d.error) + "</div>");
+            return;
+          }
+          S.lv = d;
+          S.lvAt = Date.now();
+          renderLevels();
+          szDefaults(false);
+        });
+      }
+      function renderLevels() {
+        var d = S.lv,
+          last = S.q && S.q.sym === S.sym ? S.q.last : d && d.last;
+        if (!d || last == null) return;
+        var L = [
+          ["R2", d.r2, "pivot"], ["R1", d.r1, "pivot"], ["Pivot", d.pp, "pivot"], ["S1", d.s1, "pivot"], ["S2", d.s2, "pivot"],
+          ["Prior high", d.high], ["Prior low", d.low], ["20-day avg", d.sma20], ["50-day avg", d.sma50], ["200-day avg", d.sma200],
+          ["52-week high", d.hi52], ["52-week low", d.lo52],
+          ["LAST", last],
+        ].filter(function (x) { return x[1] != null; });
+        L.sort(function (a, b) { return b[1] - a[1]; });
+        var rows = L.map(function (x) {
+          var dist = (x[1] / last - 1) * 100,
+            atrs = d.atr ? (x[1] - last) / d.atr : null,
+            me = x[0] === "LAST";
+          return (
+            "<tr" + (me ? ' style="background:#1d2a3a"' : "") + "><td>" + (me ? "<b>Last</b>" : x[0]) + "</td><td>" + n(x[1]) + "</td><td class=\"" +
+            (me ? "" : dist >= 0 ? "up" : "dn") + '">' + (me ? "" : (dist >= 0 ? "+" : "") + (Math.round(dist * 10) / 10 || 0).toFixed(1) + "%") +
+            "</td><td>" + (me || atrs == null ? "" : (atrs >= 0 ? "+" : "") + n(Math.round(atrs * 10) / 10 || 0, 1)) + "</td></tr>"
+          );
+        });
+        setHTML(
+          $("lvout"),
+          '<div class="note" style="margin:0 0 6px"><b>ATR (14 days) ' + (d.atr == null ? "n/a" : "$" + n(d.atr) + " = " + n(d.atr_pct, 1) + "% of price") + "</b> | RSI " + (d.rsi == null ? "n/a" : n(d.rsi, 0)) + (d.range_today != null && d.atr ? " | today's range " + n((d.range_today / d.atr) * 100, 0) + "% of ATR" : "") + "</div>" +
+            '<table class="flowtbl" style="margin-top:6px"><thead><tr><th>Level</th><th>Price</th><th>vs last</th><th>ATRs</th></tr></thead><tbody>' +
+            rows.join("") + "</tbody></table>" +
+            '<div class="note">Pivots come from the ' + (d.live ? "last completed session " : "last session ") + esc(d.ref_date) +
+            " (high, low, close). R = resistance, S = support. ATR = average true range, the stock's normal daily swing; the ATRs column is the distance from last in ATRs.</div>"
+        );
+        setHTML($("lvnote"), "daily bars, " + esc(d.asof));
+      }
+      var SZ = (function () {
+        try { return JSON.parse(localStorage.getItem("ms.size") || "{}") || {}; } catch (e) { return {}; }
+      })();
+      function szSave() {
+        try { localStorage.setItem("ms.size", JSON.stringify(SZ)); } catch (e) {}
+      }
+      function szNum(id) {
+        var v = parseFloat($(id).value);
+        return isNaN(v) ? null : v;
+      }
+      /* sym change or button: Entry = last, Stop = 1 ATR away, Target = 2 ATR away (stock). Option: premium = 0 until typed. */
+      function szDefaults(force) {
+        var q = S.q, d = S.lv;
+        if (!q || q.sym !== S.sym) return;
+        if (!force && S.szSym === S.sym) return;
+        S.szSym = S.sym;
+        if ($("szMode").value !== "S") { $("szA").value = ""; $("szB").value = ""; $("szC").value = ""; szCalc(); return; }
+        var a = d && d.atr ? d.atr : q.last * 0.03;
+        $("szA").value = n(q.last, 2).replace(/,/g, "");
+        $("szB").value = n(q.last - a, 2).replace(/,/g, "");
+        $("szC").value = n(q.last + 2 * a, 2).replace(/,/g, "");
+        szCalc();
+      }
+      function szMode() {
+        var o = $("szMode").value === "O";
+        $("szT1").textContent = o ? "Premium paid ($/share)" : "Entry";
+        $("szT2").textContent = o ? "Exit if premium loses (%)" : "Stop";
+        $("szAtr").style.display = o ? "none" : "";
+        S.szSym = null;
+        if (o) { $("szA").value = ""; $("szB").value = String(SZ.loss || 50); $("szC").value = ""; }
+        else szDefaults(true);
+        szCalc();
+      }
+      function szCalc() {
+        var risk = szNum("szRisk"), mode = $("szMode").value, a = szNum("szA"), b = szNum("szB"), c = szNum("szC"), o = $("szOut"), t = [];
+        SZ.risk = risk; SZ.mode = mode;
+        if (mode === "O" && b != null) SZ.loss = b;
+        szSave();
+        if (!risk || risk <= 0 || a == null || a <= 0 || b == null || b <= 0) { setHTML(o, "Type your risk in dollars, the price and the " + (mode === "O" ? "loss percent" : "stop") + "."); return; }
+        if (mode === "S") {
+          var rps = Math.abs(a - b);
+          if (rps < 0.005) { setHTML(o, "Stop is the same as entry."); return; }
+          var sh = Math.floor(risk / rps), long_ = b < a;
+          t.push("<b>" + n(sh, 0) + " shares " + (long_ ? "long" : "short") + "</b> (risk $" + n(rps) + " per share)");
+          t.push("Position cost $" + n(sh * a, 0) + " | loss at the stop $" + n(sh * rps, 0));
+          if (c != null && c > 0 && (long_ ? c > a : c < a)) t.push("At the target: +$" + n(sh * Math.abs(c - a), 0) + " = " + n(Math.abs(c - a) / rps, 1) + " R (R = your risk per share)");
+          else if (c != null && c > 0) t.push('<span class="err">Target is on the wrong side of the entry.</span>');
+        } else {
+          if (b >= 100) { setHTML(o, "Exit loss is 100% or more: the most you can lose on a bought option is the premium (100%)."); return; }
+          var lossCt = a * (b / 100) * 100, ct = Math.floor(risk / lossCt);
+          t.push("<b>" + n(ct, 0) + " contract" + (ct === 1 ? "" : "s") + "</b> (each risks $" + n(lossCt, 0) + " if you exit at -" + n(b, 0) + "%)");
+          t.push("Cost $" + n(ct * a * 100, 0) + " | loss at your exit $" + n(ct * lossCt, 0) + " | loss if it expires worthless $" + n(ct * a * 100, 0));
+          if (c != null && c > a) t.push("Premium " + n(c) + " = +$" + n(ct * (c - a) * 100, 0) + " = " + n((c - a) / (a * (b / 100)), 1) + " R");
+          if (ct * a * 100 > risk * 3) t.push('<span class="mut">A tight exit on an option can be skipped by a gap or a wide spread; the worst case is the full cost above.</span>');
+        }
+        setHTML(o, t.map(function (x) { return "<div>" + x + "</div>"; }).join(""));
+      }
+      (function () {
+        $("szRisk").value = SZ.risk || 100;
+        if (SZ.mode === "O") $("szMode").value = "O";
+        ["szRisk", "szA", "szB", "szC"].forEach(function (id) { $(id).addEventListener("input", szCalc); });
+        $("szMode").onchange = szMode;
+        $("szAtr").onclick = function () { szDefaults(true); };
+        if (SZ.mode === "O") szMode();
+      })();
       /* next earnings + straddle expected move for the ticker on screen (same numbers as the calendar row) */
       function loadEarn1() {
         var sym = S.sym,
@@ -4635,13 +4769,14 @@ function drawAccum() {
         ],
         O: [
           ["Mark", function (r) { return "<td><b>" + n(mark(r)) + "</b></td>"; }, "(bid+ask)/2"],
-          ["B/E", function (r) { return "<td>" + (r.be == null ? "n/a" : n(r.be)) + "</td>"; }, "Breakeven at expiry for a buyer at the mark"],
+          ["B/E", function (r) { return "<td>" + (r.be == null ? "n/a" : n(r.be)) + "</td>"; }, "Breakeven at expiry for a buyer at the mark", 1],
           ["Needs", function (r) {
             var v = r.be_pct == null ? null : Math.round(r.be_pct * 1000) / 10 || 0;   /* || 0 turns -0 into 0, so no "-0.0%" */
             return '<td class="' + (v == null ? "" : v >= 0 ? "up" : "dn") + '">' + (v == null ? "n/a" : (v >= 0 ? "+" : "") + n(v, 1) + "%") + "</td>";
           }, "Stock move from spot to the breakeven"],
           ["Time val", function (r) { return "<td>" + (r.ext == null ? "n/a" : n(r.ext)) + "</td>"; }, "Mark minus intrinsic value (below 0 = stale quote)", 1],
           ["ITM", function (r) { return "<td>" + pc0(r.pitm) + "</td>"; }, "Market-implied chance to finish in the money"],
+          ["Touch", function (r) { return "<td>" + pc0(r.touch) + "</td>"; }, "Chance the stock trades through the strike at any time before expiry (about 2 x ITM; 100% once in the money). Useful for exits and short strikes", ],
           ["Profit", function (r) { return "<td><b>" + pc0(r.pop) + "</b></td>"; }, "Market-implied chance a buyer profits at expiry (finishes past the breakeven)"],
           ["Spread", sprTd, "(ask-bid)/mark; red above 10%"],
         ],
@@ -6615,7 +6750,7 @@ function drawAccum() {
       }
       var DEFSHUT = { plan: 1, paper: 1 };
       [
-        ["hold", "sHold"], ["flow", "sFlow"], ["accum", "sAccum"], ["qstats", "pQuote"], ["finra", "pFinra"],
+        ["hold", "sHold"], ["flow", "sFlow"], ["accum", "sAccum"], ["qstats", "pQuote"], ["levels", "pLevels"], ["size", "pSize"], ["finra", "pFinra"],
         ["adv", "advisor"], ["chain", "sChain"], ["grid", "pGrid"], ["watch", "pWatch"], ["paper", "paperPanel"],
       ].forEach(function (k) {
         mkSec($(k[1]), k[0], $(k[1]).querySelector(":scope > h3"));
@@ -6835,16 +6970,17 @@ function drawAccum() {
       history.pushState(null, "", h || location.pathname + location.search);
     } catch (e) {}
   };
-  function setView(v, push) {
+  /* the start every view shares: mark it current, light its tab, update the address */
+  function viewEnter(v, push) {
     VIEW.v = v;
     document.body.dataset.view = v;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("#views button"),
-      function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      },
-    );
+    Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
+      b.classList.toggle("on", b.dataset.v === v);
+    });
     if (push) msNav(v === "ticker" ? "" : "#" + v);
+  }
+  function setView(v, push) {
+    viewEnter(v, push);
     if (v === "markets") loadMarkets();
     if (v === "watch") loadWl();
     if (v === "ticker") {
@@ -8958,12 +9094,7 @@ function drawAccum() {
   var _setView = setView;
   setView = function (v, push) {
     if (v === "grid") {
-      VIEW.v = v;
-      document.body.dataset.view = v;
-      Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      });
-      if (push) msNav("#grid");
+      viewEnter(v, push);
       loadGrid();
       return;
     }
@@ -9775,7 +9906,9 @@ function f4ex(e) {
   return f4days(etToday(), e) > 330 ? e.slice(5) + " '" + e.slice(2, 4) : e.slice(5);
 }
 
-/* Black-Scholes call/put price; r matches the server (RISK_FREE 0.045) */
+/* Black-Scholes call/put price. Constants match server.py: F4_R = RISK_FREE, F4_IV_FLOOR = IV_FLOOR */
+var F4_R = 0.045,
+  F4_IV_FLOOR = 0.005;
 function f4ncdf(x) {
   var t = 1 / (1 + 0.2316419 * Math.abs(x)),
     y =
@@ -9789,7 +9922,7 @@ function f4ncdf(x) {
 }
 function f4bs(cp, S, K, T, sig) {
   if (T <= 1e-9 || sig <= 0) return Math.max(0, cp === "C" ? S - K : K - S);
-  var r = 0.045,
+  var r = F4_R,
     sq = sig * Math.sqrt(T),
     d1 = (Math.log(S / K) + (r + (sig * sig) / 2) * T) / sq,
     d2 = d1 - sq;
@@ -9804,9 +9937,9 @@ function f4days(a, b) {
 }
 /* value per share at stock price S, t years after the target date (t = time left to expiry at that moment) */
 function f4val(r, S, T, dv) {
-  var s1 = Math.max(r.iv + dv, 0.03);
+  var s1 = Math.max(r.iv + dv, F4_IV_FLOOR);
   if (r.kind === "spread") {
-    var s2 = Math.max(r.iv2 + dv, 0.03);
+    var s2 = Math.max(r.iv2 + dv, F4_IV_FLOOR);
     return Math.max(
       0,
       f4bs(r.cp, S, r.k, T, s1) -
@@ -10376,15 +10509,7 @@ $("fPicks").addEventListener("click", function (e) {
 var _setView4 = setView;
 setView = function (v, push) {
   if (v === "finder") {
-    VIEW.v = v;
-    document.body.dataset.view = v;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("#views button"),
-      function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      },
-    );
-    if (push) msNav("#finder");
+    viewEnter(v, push);
     if (!$("fSym").value) $("fSym").value = S.sym || "GME";
     if (!F4.d && !F4.busy) f4load();
     return;
@@ -10819,12 +10944,7 @@ $("gZoom").addEventListener("click", function (e) {
 var _setView5 = setView;
 setView = function (v, push) {
   if (v === "gamma") {
-    VIEW.v = v;
-    document.body.dataset.view = v;
-    Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
-      b.classList.toggle("on", b.dataset.v === v);
-    });
-    if (push) msNav("#gamma");
+    viewEnter(v, push);
     if (!$("gSym").value) $("gSym").value = S.sym || "GME";
     if (!G5.d && !G5.busy) g5load();
     return;
@@ -10942,6 +11062,7 @@ function hdrSync() {
     '<label class="b6o">Expiry<input id="p6Exp" type="date" /></label>' +
     '<label><span id="p6QL">Contracts</span><input id="p6Q" type="number" inputmode="decimal" step="any" min="0" value="1" /></label>' +
     '<label><span id="p6CL">Entry / share</span><input id="p6C" type="number" inputmode="decimal" step="any" min="0" placeholder="1.50" /></label>' +
+    '<label><span title="Dollars you risk if the trade fails: stop distance x size, or the planned max loss. Used for R in the Journal. A bought option with this blank counts its premium.">Risk $ (optional)</span><input id="p6Rk" type="number" inputmode="decimal" step="any" min="0" placeholder="200" /></label>' +
     '<button class="on" id="p6Go">Add</button><button type="button" id="p6Cancel" class="hide">Cancel</button></form>' +
     '<div class="err" id="p6FErr"></div>' +
     '<details class="how"><summary>How this works</summary><div class="note">' +
@@ -10975,6 +11096,10 @@ function b6d(x, dp) {
 /* greek cell: stock has delta only */
 function b6g(i, x) {
   return i.kind === "share" ? '<span class="mut">&mdash;</span>' : b6d(x);
+}
+/* layer 32: SPY-equivalent shares (signed, 1 decimal) and a note for legs left out because beta is missing */
+function b6spy(x, nb) {
+  return (x == null || isNaN(x) ? "n/a" : (x < 0 ? "-" : "+") + n(Math.abs(x), 1)) + (nb ? ' <span class="mut b6nb">(' + nb + " missing beta)</span>" : "");
 }
 function b6c(x) {
   return x == null || isNaN(x) ? "" : x < 0 ? "dn" : x > 0 ? "up" : "";
@@ -11371,18 +11496,19 @@ function b6draw() {
     wkEnd = td + ((7 - new Date(td * 864e5).getUTCDay()) % 7),
     moEnd = 0,
     bk = [
-      { k: "This week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
-      { k: "Next week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
-      { k: "Later this month", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
-      { k: "Later", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
-      { k: "Stock shares", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0 },
+      { k: "This week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0, delta_spy: 0, nobeta: 0 },
+      { k: "Next week", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0, delta_spy: 0, nobeta: 0 },
+      { k: "Later this month", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0, delta_spy: 0, nobeta: 0 },
+      { k: "Later", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0, delta_spy: 0, nobeta: 0 },
+      { k: "Stock shares", legs: 0, delta_usd: 0, gamma_usd: 0, theta_usd: 0, vega_usd: 0, delta_spy: 0, nobeta: 0 },
     ];
   moEnd = bkN(etD.slice(0, 8) + ("0" + new Date(Date.UTC(+etD.slice(0, 4), +etD.slice(5, 7), 0)).getUTCDate()).slice(-2));
   be.forEach(function (b) {
     var o = b.exp ? bkN(b.exp) : 0,
       g = !b.exp ? bk[4] : o <= wkEnd ? bk[0] : o <= wkEnd + 7 ? bk[1] : o <= moEnd ? bk[2] : bk[3];
     g.legs += b.legs;
-    ["delta_usd", "gamma_usd", "theta_usd", "vega_usd"].forEach(function (f) {
+    g.nobeta += b.nobeta || 0;
+    ["delta_usd", "gamma_usd", "theta_usd", "vega_usd", "delta_spy"].forEach(function (f) {
       g[f] += b[f] || 0;
     });
   });
@@ -11391,7 +11517,7 @@ function b6draw() {
     $("p6BK"),
     !ok.length
       ? ""
-      : '<tr class="hd"><th>Period</th><th>Legs</th><th>Delta $</th><th>Gamma $</th><th>Theta $/day</th><th>Vega $</th></tr>' +
+      : '<tr class="hd"><th>Period</th><th>Legs</th><th>Delta $</th><th data-tip="Delta $ x beta / SPY price: shares of SPY with the same market exposure. Legs with no beta are left out.">SPY shares</th><th>Gamma $</th><th>Theta $/day</th><th>Vega $</th></tr>' +
           bk
             .filter(function (g) {
               return g.legs;
@@ -11399,13 +11525,13 @@ function b6draw() {
             .map(function (g) {
               return (
                 '<tr><td class="ek">' + g.k + '</td><td data-l="Legs">' + g.legs + '</td><td data-l="Delta $">' + b6d(g.delta_usd) +
-                '</td><td data-l="Gamma $">' + b6d(g.gamma_usd) + '</td><td data-l="Theta $/day" class="' + b6c(g.theta_usd) + '">' + b6d(g.theta_usd) +
+                '</td><td data-l="SPY shares">' + b6spy(g.delta_spy, g.nobeta) + '</td><td data-l="Gamma $">' + b6d(g.gamma_usd) + '</td><td data-l="Theta $/day" class="' + b6c(g.theta_usd) + '">' + b6d(g.theta_usd) +
                 '</td><td data-l="Vega $">' + b6d(g.vega_usd) + "</td></tr>"
               );
             })
             .join("") +
           '<tr class="b6tot"><td class="ek"><b>Book total</b></td><td data-l="Legs"><b>' + ok.length + '</b></td><td data-l="Delta $"><b>' + b6d(t.delta_usd) +
-          '</b></td><td data-l="Gamma $"><b>' + b6d(t.gamma_usd) + '</b></td><td data-l="Theta $/day" class="' + b6c(t.theta_usd) + '"><b>' + b6d(t.theta_usd) +
+          '</b></td><td data-l="SPY shares"><b>' + b6spy(t.delta_spy, t.nobeta) + '</b></td><td data-l="Gamma $"><b>' + b6d(t.gamma_usd) + '</b></td><td data-l="Theta $/day" class="' + b6c(t.theta_usd) + '"><b>' + b6d(t.theta_usd) +
           '</b></td><td data-l="Vega $"><b>' + b6d(t.vega_usd) + "</b></td></tr>",
   );
   var bySym = {};
@@ -11515,6 +11641,7 @@ function b6reset() {
   $("p6K").value = "";
   $("p6Exp").value = "";
   $("p6C").value = "";
+  $("p6Rk").value = "";
   $("p6Q").value = 1;
   b6kind();
 }
@@ -11531,6 +11658,7 @@ function b6editStart(it) {
   }
   $("p6Q").value = it.qty;
   $("p6C").value = it.cost;
+  $("p6Rk").value = it.risk == null ? "" : it.risk;
   ["p6Kind", "p6Sym", "p6Side", "p6Cp", "p6K", "p6Exp"].forEach(function (k) {
     $(k).disabled = true;
   });
@@ -11588,7 +11716,7 @@ $("p6Form").addEventListener("submit", function (e) {
   var ed = B6.edit,
     opt = $("p6Kind").value === "option",
     body = ed
-      ? { id: ed, qty: $("p6Q").value, cost: $("p6C").value }
+      ? { id: ed, qty: $("p6Q").value, cost: $("p6C").value, risk: $("p6Rk").value }
       : opt
         ? {
             kind: "option",
@@ -11599,6 +11727,7 @@ $("p6Form").addEventListener("submit", function (e) {
             exp: $("p6Exp").value,
             contracts: $("p6Q").value,
             cost: $("p6C").value,
+            risk: $("p6Rk").value,
           }
         : {
             kind: "share",
@@ -11606,6 +11735,7 @@ $("p6Form").addEventListener("submit", function (e) {
             side: $("p6Side").value,
             qty: $("p6Q").value,
             cost: $("p6C").value,
+            risk: $("p6Rk").value,
           };
   if (!ed && !String($("p6Sym").value).trim()) {
     $("p6FErr").className = "err";
@@ -12002,15 +12132,7 @@ b6kind();
 var _setView6 = setView;
 setView = function (v, push) {
   if (v === "positions") {
-    VIEW.v = v;
-    document.body.dataset.view = v;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("#views button"),
-      function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      },
-    );
-    if (push) msNav("#positions");
+    viewEnter(v, push);
     if (!$("p6Sym").value) $("p6Sym").value = S.sym || "GME";
     B6.ebKey = "";
     if (!B6.busy) b6load();
@@ -12410,6 +12532,24 @@ function s7legs(stale) {
       : '<div class="note">No legs. Pick a template above or add a leg.</div>',
   );
 }
+/* build 1 (2026-12-04): contracts for the saved risk $ (ms.size, set in the Ticker view "Size a trade"). maxl is in dollars for the trade as built, so one "contract" = one copy of these legs. */
+function s7size(d) {
+  var risk = SZ && SZ.risk > 0 ? SZ.risk : 100,
+    card = function (l, v, sub) {
+      return '<div class="f4c"><div class="mut">' + l + "</div><b>" + v + "</b>" + (sub ? '<div class="mut">' + sub + "</div>" : "") + "</div>";
+    },
+    cost = (d.debit >= 0 ? "cost $" : "credit $") + n(Math.abs(d.debit), 2) + " each";
+  if (d.maxl == null)
+    return card("Contracts for $" + n(risk, 0), "n/a", "Risk is unlimited; size with a stop") + card("Per contract", "$" + n(Math.abs(d.debit), 2), d.debit >= 0 ? "net debit" : "net credit");
+  var ml = Math.abs(d.maxl);
+  if (ml < 0.005) return card("Contracts for $" + n(risk, 0), "n/a", "no loss at expiration (" + cost + ")");
+  var k = Math.floor(risk / ml),
+    r = d.maxp == null ? null : d.maxp / ml;
+  return (
+    card("Contracts for $" + n(risk, 0), String(k), k ? "worst loss $" + n(k * ml, 0) + " (max loss $" + n(ml, 0) + " each)" : "max loss $" + n(ml, 0) + " each is over your risk") +
+    card("Cost and R", (d.debit >= 0 ? "-$" : "+$") + n(Math.abs(d.debit) * (k || 1), 0), (k ? "x" + k + ": " : "each: ") + (d.debit >= 0 ? "debit" : "credit") + (r == null ? ", max profit unlimited" : ", " + n(r, 1) + " R at max profit"))
+  );
+}
 function s7draw() {
   var d = S7.d;
   setHTML(
@@ -12536,6 +12676,7 @@ function s7draw() {
         d.maxl == null ? "short calls or stock with no cover" : "at " + hz,
         "dn",
       ) +
+      s7size(d) +
       card("Breakeven", be, beSub) +
       card(
         "Chance of profit",
@@ -12877,15 +13018,7 @@ $("s7Legs").addEventListener("change", function (e) {
 var _setView7 = setView;
 setView = function (v, push) {
   if (v === "strat") {
-    VIEW.v = v;
-    document.body.dataset.view = v;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("#views button"),
-      function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      },
-    );
-    if (push) msNav("#strat");
+    viewEnter(v, push);
     if (!$("s7Sym").value) $("s7Sym").value = S.sym || "GME";
     if (!S7.d && !S7.busy) s7load();
     hdrSync();
@@ -13066,12 +13199,7 @@ window.addEventListener("resize", rzDeb(function () {
   var _setView14 = setView;
   setView = function (v, push) {
     if (v === "unusual") {
-      VIEW.v = v;
-      document.body.dataset.view = v;
-      Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      });
-      if (push) msNav("#unusual");
+      viewEnter(v, push);
       window.scrollTo(0, 0);
       if (!U14.busy) u14load();
       hdrSync();
@@ -13344,7 +13472,7 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
           var oth = ok.filter(function (q) { return q !== r; }), av = oth.length >= 2 ? oth.reduce(function (s, q) { return s + q.f; }, 0) / oth.length : null;
           var tags = "";
           if (r.f != null && av != null && r.f >= 1.25 * av) tags += ' <span class="chip dn" data-tip="Forward IV is 25% or more above the average of the other periods: an event is priced here">HIGH</span>';
-          if (er && er <= r.to && (!r.from || er > r.from) && er >= new Date(now).toISOString().slice(0, 10)) tags += ' <span class="chip" data-tip="Next earnings date ' + esc(er) + ' falls in this period">REPORT</span>';
+          if (er && er <= r.to && (!r.from || er > r.from) && er >= etToday()) tags += ' <span class="chip" data-tip="Next earnings date ' + esc(er) + ' falls in this period">REPORT</span>';
           return '<tr><td class="ek">' + (r.from ? esc(r.from.slice(5)) : "now") + " &rarr; " + esc(r.to.slice(5)) + "</td>" + td("Days", n(r.d, 1)) +
             td("Forward IV", r.f == null ? '<span class="mut" data-tip="Total variance falls between these expirations">n/a</span>' : n(r.f, 1) + "%") +
             td("vs ATM IV at end", r.f == null ? '<span class="mut">n/a</span>' : (r.f - r.atm > 0 ? "+" : "") + n(r.f - r.atm, 1) + " pts") + td("", tags) + "</tr>";
@@ -13452,6 +13580,46 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
       "</table></div>"
     );
   }
+  function rf(x) {
+    return x == null ? "n/a" : (x > 0 ? "+" : "") + n(x, 2) + "R";
+  }
+  function rc(x) {
+    return x == null ? "" : x > 0 ? "up" : x < 0 ? "dn" : "";
+  }
+  /* R journal: closed trades with R = P/L / risk at entry; trades with no risk set are listed but left out of the stats */
+  function jr(d) {
+    var rs = d.rstats;
+    if (!rs) return "";
+    var c = function (l, v, s) {
+      return (
+        '<div class="f4c"><div class="mut">' + esc(l) + "</div><b>" + v + "</b>" + (s ? '<div class="mut">' + esc(s) + "</div>" : "") + "</div>"
+      );
+    };
+    return (
+      "<h4>R journal <span class=\"note\">R = P/L / risk at entry</span></h4>" +
+      '<div class="f4sum" id="j25R">' +
+      c("Trades with R", String(rs.n), rs.norisk ? rs.norisk + " with no risk set, left out" : "all counted trades") +
+      c("Win rate", rs.win_rate == null ? "n/a" : n(rs.win_rate, 0) + "%", "of trades with R") +
+      c("Average R", '<span class="' + rc(rs.avg_r) + '">' + rf(rs.avg_r) + "</span>", "expectancy per trade") +
+      c("Profit factor", f2(rs.profit_factor), "gross win R / gross loss R") +
+      c("Largest loss", rs.worst_r == null ? "n/a" : '<span class="dn">' + rf(rs.worst_r) + "</span>", "in R") +
+      "</div>" +
+      '<div class="tw"><table class="l3card f4tbl" id="j25RT"><tr class="hd"><th>Date</th><th>Ticker</th><th>Strategy</th><th>P/L</th><th>R</th></tr>' +
+      d.trades
+        .slice(0, 40)
+        .map(function (t) {
+          return (
+            "<tr><td data-l=\"Date\">" + esc(f4ex(t.closed)) + '</td><td class="ek" data-l="Ticker">' + esc(t.sym) +
+            '</td><td data-l="Strategy">' + esc(t.tag || "") + '</td><td data-l="P/L" class="' + b6c(t.pl) + '">' +
+            (t.pl == null ? "n/a" : b6d(t.pl, 0)) + '</td><td data-l="R" class="' + rc(t.r) + '">' +
+            (t.r != null ? rf(t.r) + (t.risk_src === "max loss" ? ' <span class="mut" title="Risk = the premium paid">max loss</span>' : "") : '<span class="mut">' + (t.pl == null ? "n/a" : "no risk set") + "</span>") +
+            "</td></tr>"
+          );
+        })
+        .join("") +
+      "</table></div>"
+    );
+  }
   function opts(list, cur) {
     return (
       '<option value=""></option>' +
@@ -13519,6 +13687,7 @@ var L24 = { sym: null, now: 0, vol: null, opts: {} };
           )
         : "") +
       "</div>" +
+      jr(d) +
       (d.by_tag.length
         ? "<h4>By strategy</h4>" + grp("", d.by_tag, "Strategy")
         : "") +
@@ -13684,6 +13853,18 @@ function m25ago(days) {
   d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString().slice(0, 10);
 }
+/* build 2 (2026-12-04): gap in ATRs and the nearest level. Gap = last - prev from /api/quote; ATR and levels from /api/levels only. */
+function m25gap(q, lv) {
+  if (q.change == null || !lv) return null;
+  var sg = function (x, d) { var t = n(Math.abs(x), d); return (x < 0 && Number(t) !== 0 ? "-" : "+") + t; },
+    out = "gap " + (lv.atr ? sg(q.change / lv.atr, 1) + " ATR (" + sg(q.change, 2) + ")" : sg(q.change, 2)),
+    L = [["prior high", lv.high], ["prior low", lv.low], ["pivot", lv.pp], ["R1", lv.r1], ["S1", lv.s1], ["20d avg", lv.sma20], ["50d avg", lv.sma50], ["200d avg", lv.sma200], ["52w high", lv.hi52], ["52w low", lv.lo52]],
+    best = null;
+  L.forEach(function (x) {
+    if (x[1] != null && (best == null || Math.abs(q.last - x[1]) < Math.abs(q.last - best[1]))) best = x;
+  });
+  return out + (best ? ", " + (q.last >= best[1] ? "above " : "below ") + best[0] + " " + n(best[1], 2) : "");
+}
 function m25load() {
   var my = ++M25.seq;
   M25.busy = true;
@@ -13713,16 +13894,24 @@ function m25load() {
       if (!t.error && syms.indexOf(t.sym) < 0) syms.push(t.sym);
     });
     syms = syms.slice(0, 25);
-    Promise.all(
-      syms.map(function (s) {
-        return api("/api/quote?sym=" + encodeURIComponent(s));
-      }),
-    ).then(function (qs) {
+    /* one batched levels call for all tickers (was one per ticker); a bad symbol comes back as an item with .error */
+    var lvAll = syms.length ? api("/api/levels_many?syms=" + encodeURIComponent(syms.join(","))) : Promise.resolve(null);
+    Promise.all([
+      lvAll,
+      Promise.all(
+        syms.map(function (s) {
+          return api("/api/quote?sym=" + encodeURIComponent(s));
+        }),
+      ),
+    ]).then(function (z) {
       if (my !== M25.seq) return;
       M25.busy = false;
-      var mv = {};
-      qs.forEach(function (q, k) {
-        if (q && !q.error && q.pct != null) mv[syms[k]] = { last: q.last, pct: q.pct };
+      var mv = {}, lvm = {};
+      ((z[0] && z[0].items) || []).forEach(function (x) {
+        if (x && x.sym && !x.error) lvm[x.sym] = x;
+      });
+      z[1].forEach(function (q, k) {
+        if (q && !q.error && q.pct != null) mv[syms[k]] = { last: q.last, pct: q.pct, gap: m25gap(q, lvm[syms[k]] || null) };
       });
       m25draw(h, ea, mv, held, ru, al, !!(h || ea || tk || ru || al));
     });
@@ -13915,6 +14104,7 @@ function m25draw(h, ea, mv, held, ru, al, any) {
         s: s,
         last: mv[s].last,
         pct: mv[s].pct,
+        gap: mv[s].gap,
         held: hs.length > 0,
         est: hs.length ? (dl * mv[s].pct) / 100 : null,
       };
@@ -13929,7 +14119,7 @@ function m25draw(h, ea, mv, held, ru, al, any) {
   setHTML(
     $("m25Mv"),
     ms.length
-      ? '<tr class="hd"><th>Ticker</th><th>Last</th><th>Change</th><th>Book est.</th></tr>' +
+      ? '<tr class="hd"><th>Ticker</th><th>Last</th><th>Change</th><th>Gap and level</th><th>Book est.</th></tr>' +
           ms
             .map(function (m) {
               return (
@@ -13940,6 +14130,8 @@ function m25draw(h, ea, mv, held, ru, al, any) {
                 n(m.last) +
                 '</td><td data-l="Change">' +
                 m25pct(m.pct) +
+                '</td><td data-l="Gap and level">' +
+                (m.gap ? esc(m.gap) : "&mdash;") +
                 '</td><td data-l="Book est." class="' +
                 b6c(m.est) +
                 '">' +
@@ -14026,15 +14218,7 @@ setInterval(function () {
 var _setView25 = setView;
 setView = function (v, push) {
   if (v === "morning") {
-    VIEW.v = v;
-    document.body.dataset.view = v;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("#views button"),
-      function (b) {
-        b.classList.toggle("on", b.dataset.v === v);
-      },
-    );
-    if (push) msNav("#morning");
+    viewEnter(v, push);
     window.scrollTo(0, 0);
     if (!M25.busy) m25load();
     hdrSync();
