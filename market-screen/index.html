@@ -13911,7 +13911,7 @@ function m25load() {
         if (x && x.sym && !x.error) lvm[x.sym] = x;
       });
       z[1].forEach(function (q, k) {
-        if (q && !q.error && q.pct != null) mv[syms[k]] = { last: q.last, pct: q.pct, gap: m25gap(q, lvm[syms[k]] || null) };
+        if (q && !q.error && q.pct != null) mv[syms[k]] = { last: q.last, pct: q.pct, gap: m25gap(q, lvm[syms[k]] || null), ga: q.change != null && lvm[syms[k]] && lvm[syms[k]].atr ? q.change / lvm[syms[k]].atr : null };
       });
       m25draw(h, ea, mv, held, ru, al, !!(h || ea || tk || ru || al));
     });
@@ -14105,12 +14105,16 @@ function m25draw(h, ea, mv, held, ru, al, any) {
         last: mv[s].last,
         pct: mv[s].pct,
         gap: mv[s].gap,
+        ga: mv[s].ga,
         held: hs.length > 0,
         est: hs.length ? (dl * mv[s].pct) / 100 : null,
       };
     })
     .sort(function (a, b) {
-      return Math.abs(b.pct) - Math.abs(a.pct);
+      /* biggest gap in ATRs first (a 2% gap is big for SPY, small for GME); no ATR falls back to percent */
+      var ka = a.ga == null ? Math.abs(a.pct) / 3 : Math.abs(a.ga),
+        kb = b.ga == null ? Math.abs(b.pct) / 3 : Math.abs(b.ga);
+      return kb - ka;
     });
   var est = ms.reduce(function (a, m) {
     return a + (m.est || 0);
@@ -14132,6 +14136,7 @@ function m25draw(h, ea, mv, held, ru, al, any) {
                 m25pct(m.pct) +
                 '</td><td data-l="Gap and level">' +
                 (m.gap ? esc(m.gap) : "&mdash;") +
+                (m.ga != null && Math.abs(m.ga) >= 1 ? ' <span class="chip" data-tip="Gap is at least 1 ATR (14-day average range)">BIG GAP</span>' : "") +
                 '</td><td data-l="Book est." class="' +
                 b6c(m.est) +
                 '">' +
