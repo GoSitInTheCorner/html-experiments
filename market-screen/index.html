@@ -1436,6 +1436,18 @@ table.oih {
   color: var(--dn);
   border-color: var(--dn);
 }
+/* layer 33: exit-alert chip (a button) and its detail row */
+button.exc {
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  margin: 2px 3px 0 0;
+}
+button.exc.bad { color: var(--dn); border-color: var(--dn); }
+button.exc.good { color: var(--up); border-color: var(--up); }
+button.exc.mut { color: var(--mut); border-color: var(--line); }
+#p6Tbl td.xd { white-space: normal; text-align: left; font-size: 12px; line-height: 1.4; }
+#p6Tbl td.xd div { margin: 2px 0; }
 #alErr:empty,
 #ewErr:empty {
   padding: 0;
@@ -11248,6 +11260,19 @@ function b6load() {
     b6sc();   /* scenario and earnings tables follow new data only, not a row tap */
   });
 }
+/* layer 33: exit alerts. i.exit comes from /api/book (server exit_signals); in-page only */
+function b6xchip(i) {
+  var x = i.exit;
+  if (!x) return "";
+  return '<button type="button" class="chip exc ' + esc(x.tone) + '" data-xc="' + esc(i.id) + '" aria-expanded="' + (B6.xo && B6.xo[i.id] ? "true" : "false") + '">' + esc(x.chip) + "</button>";
+}
+function b6xdet(i) {
+  var x = i.exit;
+  if (!x || !B6.xo || !B6.xo[i.id]) return "";
+  return '<tr class="f4thin"><td colspan="10" class="xd">' + (x.sigs.length
+    ? x.sigs.map(function (s) { return "<div><b>" + esc(s.code) + ":</b> " + esc(s.why) + "</div>"; }).join("")
+    : "<div>No exit rule fires. Rules: stop, 2R or +100% target, 21 days to expiry, prior low/high and S1/R1 breaks, and the sold-leg rules.</div>") + "</td></tr>";
+}
 function b6draw() {
   var d = B6.d,
     t = d.total,
@@ -11371,7 +11396,7 @@ function b6draw() {
         esc(i.label) +
         ' <span class="mut">' +
         sub +
-        "</span></td>" +
+        "</span> " + b6xchip(i) + "</td>" +
         '<td data-l="Qty">' +
         n(i.qty, i.qty % 1 ? 2 : 0) +
         (i.kind === "option" ? (i.side === "S" ? " ct sold" : " ct") : i.side === "S" ? " sh short" : " sh") +
@@ -11409,7 +11434,7 @@ function b6draw() {
         b6g(i, i.vega_usd) +
         "</td>" +
         act +
-        "</tr>"
+        "</tr>" + b6xdet(i)
       );
     })
     .join("");
@@ -11807,6 +11832,13 @@ $("p6All").addEventListener("click", function (e) {
     );
 });
 $("p6Tbl").addEventListener("click", function (e) {
+  var xc = e.target.closest("button[data-xc]");
+  if (xc && B6.d) {
+    B6.xo = B6.xo || {};
+    B6.xo[xc.dataset.xc] = !B6.xo[xc.dataset.xc];
+    b6draw();
+    return;
+  }
   var b = e.target.closest("button[data-ed],button[data-cl],button[data-bd],button[data-rl]");
   if (b) {
     var it = b6item(b.dataset.ed || b.dataset.cl || b.dataset.bd || b.dataset.rl);
